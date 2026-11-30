@@ -45,13 +45,14 @@ public class MetricDefinitionService {
     private final MetricPublishRequestMapper publishRequests;
     private final GlossaryTermMapper glossary;
     private final CatalogAuditService audit;
+    private final MetricAcceptanceGate acceptance;
 
     public MetricDefinitionService(BiMetricMapper mapper, BiDatasetTableMapper datasets, ChartQueryService queries,
             BiResourceAuthorizer resources, CapabilityProvider caps, CurrentActorProvider actors, ObjectMapper json,
-            MetricPublishRequestMapper publishRequests, GlossaryTermMapper glossary, CatalogAuditService audit) {
+            MetricPublishRequestMapper publishRequests, GlossaryTermMapper glossary, CatalogAuditService audit, MetricAcceptanceGate acceptance) {
         this.mapper = mapper; this.datasets = datasets; this.queries = queries; this.resources = resources;
         this.caps = caps; this.actors = actors; this.json = json;
-        this.publishRequests = publishRequests; this.glossary = glossary; this.audit = audit;
+        this.publishRequests = publishRequests; this.glossary = glossary; this.audit = audit; this.acceptance=acceptance;
     }
 
     public List<Map<String, Object>> list() {
@@ -193,6 +194,17 @@ public class MetricDefinitionService {
         var row = require(id, "query");
         var source = "published".equals(row.getPublishStatus()) ? decodePublished(row) : decode(row);
         return executeDefinition(source, query);
+    }
+
+    void validateAcceptance(Long id,MetricQueryRequest query){acceptanceModel(id,query);}
+
+    /** Fixed one-row, ungrouped acceptance query against the saved draft definition. */
+    Map<String,Object> acceptanceData(Long id,MetricQueryRequest query) throws Exception {return queries.queryFresh(acceptanceModel(id,query));}
+    private QueryModel acceptanceModel(Long id,MetricQueryRequest query) {
+        caps.require("bi:resource:admin");caps.require("bi:metric:query");
+        var row=require(id,"query");var definition=decode(row);
+        if(!"atomic".equals(definition.kind())||hasDims(query))throw new IllegalArgumentException("验收仅支持原子指标的无分组汇总");
+        return compileForExecution(definition,query);
     }
 
     public Map<String, Object> dataPage(Long id, int page, int pageSize, int serviceMaxPageSize, int timeoutSeconds)
@@ -455,6 +467,7 @@ public class MetricDefinitionService {
         if (!Objects.equals(expected, row.getVersion()))
             throw new BiAccessException(409, "指标已被其他人修改，请重新打开后再提交");
         validateGovernance(decode(row));
+        acceptance.requirePublish(row);
         if (publishRequests.countPending(id) > 0) throw new IllegalArgumentException("已有待审批的发布申请");
         String clean = note == null ? null : note.trim();
         if (clean != null && clean.length() > 1000) throw new IllegalArgumentException("申请说明过长");
@@ -516,6 +529,7 @@ public class MetricDefinitionService {
         version(expected);
         Definition definition = decode(row);
         validateGovernance(definition);
+        acceptance.requirePublish(row);
         if (mapper.publish(id, expected, actor()) != 1)
             throw new BiAccessException(409, "指标已被其他人修改，请重新打开后再发布");
         var fresh = mapper.get(id);

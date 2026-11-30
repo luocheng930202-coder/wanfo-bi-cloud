@@ -66,6 +66,7 @@ export interface TreeSelect {
 
 /** 显隐列信息 */
 export interface TableShowColumns {
+  key?: string | number
   // 显示名称
   label: string
   // 是否显示

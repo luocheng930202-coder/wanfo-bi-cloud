@@ -14,11 +14,24 @@ public final class GeoCatalog {
         static final ObjectMapper JSON=new ObjectMapper();
         static final Index INDEX=readIndex();
         static final Map<String,Region> REGIONS=index();
-        static Index readIndex(){try(var in=GeoCatalog.class.getResourceAsStream("/bi/geo/regions-index.json")){if(in==null)throw new IllegalStateException("地图目录未安装");return JSON.readValue(in,Index.class);}catch(Exception e){throw new IllegalStateException("地图目录无法读取",e);}}
+        static Index readIndex() {
+            try (var in = GeoCatalog.class.getResourceAsStream("/bi/geo/regions-index.json")) {
+                if (in == null) return new Index("", "", List.of(), List.of());
+                return JSON.readValue(in, Index.class);
+            } catch (Exception e) {
+                throw new IllegalStateException("地图目录无法读取", e);
+            }
+        }
         static Map<String,Region> index(){var m=new LinkedHashMap<String,Region>();for(var r:INDEX.regions())m.put(r.code(),r);return Collections.unmodifiableMap(m);}
     }
     public static Index catalog(){return Holder.INDEX;}
-    public static Region region(String scope){String code=scope==null || "china-provinces".equals(scope)?"100000":scope;if(!code.matches("[0-9]{6}") || !Holder.REGIONS.containsKey(code))throw new IllegalArgumentException("不支持的地图范围");return Holder.REGIONS.get(code);}
+    public static Region region(String scope) {
+        if (Holder.REGIONS.isEmpty()) throw new IllegalArgumentException("当前部署未安装行政区边界数据");
+        String code = scope == null || "china-provinces".equals(scope) ? "100000" : scope;
+        Region region = Holder.REGIONS.get(code);
+        if (region == null) throw new IllegalArgumentException("不支持的地图范围");
+        return region;
+    }
     public static String scope(Region region){return "100000".equals(region.code())?"china-provinces":region.code();}
     public static List<Region> children(Region region){return region.children().stream().map(GeoCatalog::region).toList();}
     public static String displayLevel(Region r){var children=children(r);if(children.isEmpty())return r.level();if(children.stream().anyMatch(c->"province".equals(c.level())))return "province";if(children.stream().anyMatch(c->"city".equals(c.level())))return "city";return "district";}

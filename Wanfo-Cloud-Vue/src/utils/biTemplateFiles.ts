@@ -29,9 +29,10 @@ function numberFormat(v:unknown):NumberFormat {
   if([n.prefix,n.suffix,n.nullText].some(v=>typeof v==='string' && /[\u0000-\u001f\u007f-\u009f]/.test(v)))throw Error('格式文本不能包含控制字符')
   return {mode:choice(n.mode,['number','percent'],'数值模式'),scale:choice(n.scale,['none','thousand','wan','million','yi'],'单位'),decimals:integer(n.decimals,0,6,'小数位'),grouping:bool(n.grouping,'千分位'),fixed:bool(n.fixed,'补零'),prefix:text(n.prefix,20,'前缀',true),suffix:text(n.suffix,20,'后缀',true),nullText:text(n.nullText,20,'空值文本',true)}
 }
+function motion(v:unknown):NonNullable<PanelStyle['motion']>{const m=object(v,['preset','durationMs','delayMs','enabled','numberRoll'],'组件动效');return {preset:choice(m.preset,['none','fade','rise','pulse','scan'],'动效类型'),durationMs:integer(m.durationMs,200,5000,'动效时间'),delayMs:integer(m.delayMs,0,5000,'动效延迟'),enabled:bool(m.enabled,'启用动效'),numberRoll:bool(m.numberRoll,'数字滚动')}}
 function style(v:unknown):PanelStyle {
-  const s=object(v,['showTitle','titleAlign','numberFormat','fontSize','textColor','transparent'],'组件样式')
-  return {...(s.fontSize!=null?{fontSize:integer(s.fontSize,10,96,'字号')}:{}),...(s.textColor!=null?{textColor:color(s.textColor,'组件文字颜色')}:{}),...(s.transparent!=null?{transparent:bool(s.transparent,'透明背景')}:{}),showTitle:bool(s.showTitle,'标题显示'),titleAlign:choice(s.titleAlign,['left','center','right'],'标题对齐'),...(s.numberFormat?{numberFormat:numberFormat(s.numberFormat)}:{})}
+  const s=object(v,['showTitle','titleAlign','numberFormat','fontSize','textColor','transparent','motion'],'组件样式')
+  return {...(s.motion!=null?{motion:motion(s.motion)}:{}),...(s.fontSize!=null?{fontSize:integer(s.fontSize,10,96,'字号')}:{}),...(s.textColor!=null?{textColor:color(s.textColor,'组件文字颜色')}:{}),...(s.transparent!=null?{transparent:bool(s.transparent,'透明背景')}:{}),showTitle:bool(s.showTitle,'标题显示'),titleAlign:choice(s.titleAlign,['left','center','right'],'标题对齐'),...(s.numberFormat?{numberFormat:numberFormat(s.numberFormat)}:{})}
 }
 function appearance(v:unknown):DashboardAppearance {
   const a=object(v,['theme','background','cardBackground','textColor','borderColor','palette','titleSize','radius','decimals','grouping','visualPreset','backgroundImage','glowIntensity'],'主题')
@@ -56,10 +57,10 @@ function parseScreenRoot(value:unknown):ScreenTemplateFile {
   const scene=object(f.scene,['width','height','fit','refreshSeconds'],'画布')
   if(scene.refreshSeconds!==0)throw Error('模板自动刷新须关闭')
   const size={width:integer(scene.width,320,8192,'宽度'),height:integer(scene.height,240,8192,'高度'),fit:choice(scene.fit,['contain','width','none'],'适配'),refreshSeconds:0}
-  if(!Array.isArray(f.panels) || f.panels.length<1 || f.panels.length>20)throw Error('模板须包含1至20个组件')
+  if(!Array.isArray(f.panels) || f.panels.length<1 || f.panels.length>100)throw Error('模板须包含1至100个组件')
   const panels:FilePanel[]=f.panels.map((value:unknown)=>{
     const p=object(value,['key','title','componentType','x','y','w','h','style','content','locked','hidden','groupKey','parentKey','chartType'],'组件')
-    const type=choice(p.componentType,['chart','kpi','text','image','border','line','container','clock'],'组件类型')
+    const type=choice(p.componentType,['chart','kpi','text','image','border','line','container','clock','scene3d','video'],'组件类型')
     const panel:FilePanel={key:key(p.key),title:text(p.title,200,'组件标题',true),componentType:type,x:integer(p.x,0,size.width,'横坐标'),y:integer(p.y,0,size.height,'纵坐标'),w:integer(p.w,20,size.width,'组件宽度'),h:integer(p.h,20,size.height,'组件高度'),style:style(p.style),locked:bool(p.locked,'锁定状态'),hidden:bool(p.hidden,'隐藏状态')}
     if(panel.x+panel.w>size.width || panel.y+panel.h>size.height)throw Error('组件超出画布')
     if(p.groupKey!=null)panel.groupKey=key(p.groupKey);if(p.parentKey!=null)panel.parentKey=key(p.parentKey)
@@ -67,7 +68,9 @@ function parseScreenRoot(value:unknown):ScreenTemplateFile {
       panel.chartType=choice<ChartDefinition['type']>(p.chartType,CHART_TYPES,'图表类型');if(type==='kpi' && panel.chartType!=='table')throw Error('指标卡仅支持单值表格聚合');if(p.content!=null)throw Error('数据槽不能携带内容')
     }else{
       if(p.chartType!=null)throw Error('静态组件不能携带图表类型')
-      if(type==='image'){const c=object(p.content,['image'],'组件内容');panel.content={image:packedImage(c.image)}}
+      if(type==='scene3d')panel.content=portableScene(p.content)
+      else if(type==='video')panel.content=portableMedia(p.content)
+      else if(type==='image'){const c=object(p.content,['image'],'组件内容');panel.content={image:packedImage(c.image)}}
       else if(type==='text'){const c=object(p.content,['text'],'组件内容');panel.content={text:text(c.text,2000,'文本',true)}}
       else if(type==='clock'){const c=object(p.content,['text'],'组件内容');const format=choice(c.text || 'HH:mm:ss',['HH:mm:ss','HH:mm','YYYY-MM-DD','YYYY-MM-DD HH:mm','YYYY-MM-DD HH:mm:ss'],'时钟格式');panel.content={text:format}}
       else if(type==='container'){const c=object(p.content,['container'],'组件内容');const x=object(c.container,['background','borderColor','stroke','radius','padding'],'容器');panel.content={container:normalizeContainer(x)}}
@@ -83,10 +86,10 @@ function parseScreenRoot(value:unknown):ScreenTemplateFile {
 function parseDashboardRoot(value:unknown):DashboardTemplateFile {
   const f=object(value,['format','version','name','panels','appearance'],'模板文件')
   if(f.format!=='datacenter-dashboard-template' || f.version!==1)throw Error('不支持的模板格式或版本，请使用本项目v1看板模板')
-  if(!Array.isArray(f.panels) || f.panels.length<1 || f.panels.length>20)throw Error('模板须包含1至20个组件')
+  if(!Array.isArray(f.panels) || f.panels.length<1 || f.panels.length>100)throw Error('模板须包含1至100个组件')
   const panels:FilePanel[]=f.panels.map((value:unknown)=>{
     const p=object(value,['key','title','componentType','x','y','w','h','style','content','locked','chartType'],'组件')
-    const type=choice(p.componentType,['chart','kpi','text','image','clock'],'组件类型')
+    const type=choice(p.componentType,['chart','kpi','text','image','clock','scene3d','video'],'组件类型')
     const panel:FilePanel={key:key(p.key),title:text(p.title,200,'组件标题',true),componentType:type,x:integer(p.x,0,10,'横坐标'),y:integer(p.y,0,118,'纵坐标'),w:integer(p.w,2,12,'组件宽度'),h:integer(p.h,2,12,'组件高度'),style:style(p.style),locked:bool(p.locked,'锁定状态')}
     if(panel.x+panel.w>12 || panel.y+panel.h>120)throw Error('组件超出栅格')
     if(type==='chart' || type==='kpi'){
@@ -95,7 +98,9 @@ function parseDashboardRoot(value:unknown):DashboardTemplateFile {
       if(p.chartType!=null)throw Error('静态组件不能携带图表类型')
       if(type==='clock'){const c=object(p.content,['text'],'组件内容');panel.content={text:choice(c.text || 'HH:mm:ss',['HH:mm:ss','HH:mm','YYYY-MM-DD','YYYY-MM-DD HH:mm','YYYY-MM-DD HH:mm:ss'],'时钟格式')}}
       else
-      if(type==='image'){const c=object(p.content,['image'],'组件内容');panel.content={image:packedImage(c.image)}}
+      if(type==='scene3d')panel.content=portableScene(p.content)
+      else if(type==='video')panel.content=portableMedia(p.content)
+      else if(type==='image'){const c=object(p.content,['image'],'组件内容');panel.content={image:packedImage(c.image)}}
       else{const c=object(p.content,['text'],'组件内容');panel.content={text:text(c.text,2000,'文本',true)}}
     }
     return panel
@@ -124,7 +129,11 @@ export function parseDashboardTemplateFile(raw:string):DashboardTemplateFile {
   if(file.format!=='datacenter-dashboard-template')throw Error('不支持的模板格式或版本，请使用本项目v1看板模板')
   return file
 }
+function portableScene(value:unknown):NonNullable<Panel['content']>{const c=object(value,['scene3d','model'],'三维内容'),scene=object(c.scene3d,['schemaVersion','mode','cameraPreset','fallbackMode','rotateEnabled','zoomEnabled','enabled','fallbackReason'],'三维配置');if(scene.schemaVersion!=null&&scene.schemaVersion!==1)throw Error('三维版本无效');const mode=choice(scene.mode,['map','building','chart','model'],'三维模式');const result:NonNullable<Panel['content']>={scene3d:{schemaVersion:1,mode,cameraPreset:choice<'orbit'|'top'|'front'>(scene.cameraPreset || 'orbit',['orbit','top','front'],'视角'),fallbackMode:'poster',rotateEnabled:scene.rotateEnabled!==false,zoomEnabled:scene.zoomEnabled!==false}};if(mode==='model'){const m=c.model==null?{}:object(c.model,['nodeField','valueField','alertAbove','normalColor','alertColor','autoRotate','playAnimation'],'模型样式');if(m.alertAbove!=null&&(typeof m.alertAbove!=='number'||!Number.isFinite(m.alertAbove)||Math.abs(m.alertAbove)>1e12))throw Error('模型告警值无效');result.model={nodeField:text(m.nodeField || '',100,'节点字段',true),valueField:text(m.valueField || '',100,'数值字段',true),alertAbove:m.alertAbove ?? null,normalColor:color(m.normalColor || '#38BDF8','模型颜色'),alertColor:color(m.alertColor || '#F87171','告警颜色'),autoRotate:!!m.autoRotate,playAnimation:!!m.playAnimation}}return result}
+function portableMedia(value:unknown):NonNullable<Panel['content']>{const c=object(value,['media'],'视频内容'),m=object(c.media,['fit','autoplay','loop'],'视频样式');return {media:{fit:choice(m.fit || 'contain',['contain','cover'],'视频适配'),autoplay:!!m.autoplay,loop:m.loop!==false}}}
 function staticContent(p:Panel):NonNullable<FilePanel['content']> {
+  if(p.componentType==='scene3d'){const source=JSON.parse(JSON.stringify({scene3d:p.content?.scene3d,model:p.content?.model}));if(source.model)delete source.model.assetId;return portableScene(source)}
+  if(p.componentType==='video'){const source=JSON.parse(JSON.stringify({media:p.content?.media || {fit:'contain',autoplay:false,loop:true}}));delete source.media.assetId;return portableMedia(source)}
   if(p.componentType==='image')return {image:packedImage(p.content?.image)}
   if(p.componentType==='text' || p.componentType==='clock')return {text:p.content?.text || (p.componentType==='clock'?'HH:mm:ss':'')}
   if(p.componentType==='container')return {container:normalizeContainer(p.content?.container)}
@@ -134,7 +143,7 @@ function exportScreenFile(document:DashboardDefinition,types:Record<string,Chart
   const d=normalizeDashboard(JSON.parse(JSON.stringify(document))),keys=new Map(d.panels.map((p,i)=>[p.key,'p'+(i+1)])),groups=new Map<string,string>()
   const panels=d.panels.map(p=>{
     if(p.groupKey && !groups.has(p.groupKey))groups.set(p.groupKey,'g'+(groups.size+1))
-    const result:FilePanel={key:keys.get(p.key)!,title:p.title,componentType:p.componentType,x:p.x,y:p.y,w:p.w,h:p.h,locked:!!p.locked,hidden:!!p.hidden,style:{showTitle:p.style?.showTitle!==false,titleAlign:p.style?.titleAlign || 'left',...(p.style?.numberFormat?{numberFormat:p.style.numberFormat}:{})}}
+    const result:FilePanel={key:keys.get(p.key)!,title:p.title,componentType:p.componentType,x:p.x,y:p.y,w:p.w,h:p.h,locked:!!p.locked,hidden:!!p.hidden,style:{...(p.style?.fontSize!=null?{fontSize:p.style.fontSize}:{}),...(p.style?.textColor!=null?{textColor:p.style.textColor}:{}),...(p.style?.transparent!=null?{transparent:p.style.transparent}:{}),...(p.style?.motion?{motion:p.style.motion}:{}),showTitle:p.style?.showTitle!==false,titleAlign:p.style?.titleAlign || 'left',...(p.style?.numberFormat?{numberFormat:p.style.numberFormat}:{})}}
     if(p.parentKey)result.parentKey=keys.get(p.parentKey);if(p.groupKey)result.groupKey=groups.get(p.groupKey)
     if(p.componentType==='chart' || p.componentType==='kpi')result.chartType=p.componentType==='kpi'?'table':p.chartConfig?.type || types[p.key] || 'table'
     else result.content=staticContent(p)
@@ -147,9 +156,9 @@ function exportDashboardFile(document:DashboardDefinition,types:Record<string,Ch
   if(document.panels.some(p=>p.componentType==='border' || p.componentType==='line' || p.componentType==='container' || p.groupKey || p.parentKey || p.hidden))throw Error('看板模板不支持装饰、容器、组合或隐藏图层')
   const d=normalizeDashboard(JSON.parse(JSON.stringify(document))),keys=new Map(d.panels.map((p,i)=>[p.key,'p'+(i+1)]))
   const panels=d.panels.map(p=>{
-    const result:FilePanel={key:keys.get(p.key)!,title:p.title,componentType:p.componentType,x:p.x,y:p.y,w:p.w,h:p.h,locked:!!p.locked,style:{showTitle:p.style?.showTitle!==false,titleAlign:p.style?.titleAlign || 'left',...(p.style?.numberFormat?{numberFormat:p.style.numberFormat}:{})}}
+    const result:FilePanel={key:keys.get(p.key)!,title:p.title,componentType:p.componentType,x:p.x,y:p.y,w:p.w,h:p.h,locked:!!p.locked,style:{...(p.style?.fontSize!=null?{fontSize:p.style.fontSize}:{}),...(p.style?.textColor!=null?{textColor:p.style.textColor}:{}),...(p.style?.transparent!=null?{transparent:p.style.transparent}:{}),...(p.style?.motion?{motion:p.style.motion}:{}),showTitle:p.style?.showTitle!==false,titleAlign:p.style?.titleAlign || 'left',...(p.style?.numberFormat?{numberFormat:p.style.numberFormat}:{})}}
     if(p.componentType==='chart' || p.componentType==='kpi')result.chartType=p.componentType==='kpi'?'table':p.chartConfig?.type || types[p.key] || 'table'
-    else if(p.componentType==='image')result.content={image:packedImage(p.content?.image)}
+    else if(p.componentType==='image' || p.componentType==='video' || p.componentType==='scene3d')result.content=staticContent(p)
     else result.content={text:p.content?.text || (p.componentType==='clock'?'HH:mm:ss':'')}
     return result
   })

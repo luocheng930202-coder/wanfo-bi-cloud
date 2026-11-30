@@ -1,0 +1,40 @@
+package com.wanfo.bi.ai;
+
+import com.wanfo.bi.datasource.CredentialCipher;
+import com.wanfo.bi.security.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.Timestamp;
+import java.time.*;
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
+
+/** Owner-only, explicit, bounded erasure of old inactive checkpoint bodies. Never a scheduled purge. */
+@Service
+public class AiLifecycle {
+ private final JdbcTemplate jdbc; private final CredentialCipher cipher; private final CurrentActorProvider actors;
+ private final CapabilityProvider caps; private final TransactionTemplate tx; private final ObjectMapper json=new ObjectMapper();
+ private static final List<String> TABLES=List.of("bi_ai_pending_plan","bi_ai_analysis_workflow");
+ private static final String NOTICE="仅清空本人过期且非执行中的计划/工作流正文，每批最多100项；保留编号、会话、结果、凭据、事件和运行审计。此操作不可恢复，不自动执行。";
+ public record Preview(int retentionDays){}
+ public record Confirm(String token,boolean confirmed){}
+ public record Ticket(String purpose,String id,String source,long actor,int days,long cutoff,long expires,String fingerprint){}
+ private record Candidate(String table,String id,String state,Timestamp created,String payload){}
+ public AiLifecycle(JdbcTemplate jdbc,CredentialCipher cipher,CurrentActorProvider actors,CapabilityProvider caps,PlatformTransactionManager manager){this.jdbc=jdbc;this.cipher=cipher;this.actors=actors;this.caps=caps;tx=new TransactionTemplate(manager);}
+ private static Timestamp utc(long epoch){return Timestamp.valueOf(LocalDateTime.ofInstant(Instant.ofEpochMilli(epoch),ZoneOffset.UTC));}
+ private AiCheckpointProtection enterprise;
+ @org.springframework.beans.factory.annotation.Autowired public void configureEnterpriseOperations(AiCheckpointProtection value){enterprise=value;}
+ private BiActor actor(){caps.require("bi:ai:use");return actors.currentActor();}
+ private void same(BiActor original){var now=actor();if(!Objects.equals(original.source(),now.source())||!Objects.equals(original.userId(),now.userId()))throw new BiAccessException(403,"身份已变化");}
+ private List<Candidate> candidates(BiActor a,long cutoff,boolean lock){var rows=new ArrayList<Candidate>();for(String table:TABLES){String states=table.equals(TABLES.get(0))?"'WAITING','DONE','FAILED','CANCELLED','EXPIRED'":"'WAIT_QUERY','WAIT_EXPLAIN','DONE','INTERRUPTED','EXPIRED','CANCELLED'";rows.addAll(jdbc.query("SELECT id,state,create_time,payload_cipher FROM "+table+" WHERE actor_source=? AND actor_id=? AND create_time < ? AND update_time < ? AND payload_cipher<>'' AND state IN ("+states+") ORDER BY create_time,id LIMIT 50"+(lock?" FOR UPDATE":""),(r,n)->new Candidate(table,r.getString(1),r.getString(2),r.getTimestamp(3),r.getString(4)),a.source(),a.userId(),utc(cutoff),utc(cutoff)));}if(enterprise!=null)rows.removeIf(r->enterprise.heldForOwnerCleanup(r.table(),r.id()));return rows;}
+ private String fingerprint(List<Candidate> rows){try{var digest=MessageDigest.getInstance("SHA-256");for(var r:rows){for(String value:List.of(r.table(),r.id(),r.state(),r.created().toInstant().toString(),r.payload())){byte[] bytes=value.getBytes(StandardCharsets.UTF_8);digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.length).array());digest.update(bytes);}}return HexFormat.of().formatHex(digest.digest());}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
+ public Map<String,Object> preview(Preview command){if(command==null||command.retentionDays()<7||command.retentionDays()>365)throw new IllegalArgumentException("保留天数须为7～365");var a=actor();long cutoff=System.currentTimeMillis()-Duration.ofDays(command.retentionDays()).toMillis();var rows=candidates(a,cutoff,false);var ticket=new Ticket("AI_CHECKPOINT_ERASURE",UUID.randomUUID().toString(),a.source(),a.userId(),command.retentionDays(),cutoff,System.currentTimeMillis()+300000,fingerprint(rows));same(a);return Map.of("token",cipher.encrypt(json.writeValueAsString(ticket)),"count",rows.size(),"retentionDays",command.retentionDays(),"cutoff",Instant.ofEpochMilli(cutoff).toString(),"expires",Instant.ofEpochMilli(ticket.expires()).toString(),"items",rows.stream().map(r->Map.of("type",r.table().equals(TABLES.get(0))?"plan":"workflow","id",r.id(),"state",r.state(),"created",r.created().toInstant().toString())).toList(),"notice",NOTICE);}
+ private Ticket ticket(String token,BiActor a){try{if(token==null||token.length()>4096||!token.matches("^encgv:[1-9][0-9]*:.+$"))throw new IllegalArgumentException();var t=json.readValue(cipher.decrypt(token),Ticket.class);UUID.fromString(t.id());if(!"AI_CHECKPOINT_ERASURE".equals(t.purpose())||!a.source().equals(t.source())||a.userId()!=t.actor()||t.days()<7||t.days()>365||t.expires()<System.currentTimeMillis()||t.expires()>System.currentTimeMillis()+300000||t.cutoff()>System.currentTimeMillis()-Duration.ofDays(7).toMillis())throw new IllegalArgumentException();return t;}catch(RuntimeException e){throw new BiAccessException(409,"清理预览已失效，请重新预览");}}
+ public Map<String,Object> confirm(Confirm command){if(command==null||!command.confirmed())throw new IllegalArgumentException("必须明确确认不可恢复的正文清理");var a=actor();var t=ticket(command.token(),a);return tx.execute(status->{if(enterprise!=null)enterprise.lockForOwnerCleanup();var prior=jdbc.queryForList("SELECT erased_count FROM bi_ai_cleanup_audit WHERE id=? AND actor_source=? AND actor_id=?",t.id(),a.source(),a.userId());if(!prior.isEmpty()){same(a);return Map.of("id",t.id(),"erasedCount",prior.get(0).get("erased_count"),"replayed",true);}
+ var rows=candidates(a,t.cutoff(),true);if(!fingerprint(rows).equals(t.fingerprint()))throw new BiAccessException(409,"待清理记录已变化，请重新预览");int erased=0;for(var r:rows){int changed=jdbc.update("UPDATE "+r.table()+" SET payload_cipher='',state='ERASED',update_time=UTC_TIMESTAMP() WHERE id=? AND actor_source=? AND actor_id=? AND state=? AND payload_cipher=?",r.id(),a.source(),a.userId(),r.state(),r.payload());if(changed!=1)throw new BiAccessException(409,"记录已变化，本次清理回滚");erased+=changed;}same(a);jdbc.update("INSERT INTO bi_ai_cleanup_audit(id,actor_source,actor_id,retention_days,cutoff_time,fingerprint,erased_count) VALUES(?,?,?,?,?,?,?)",t.id(),a.source(),a.userId(),t.days(),utc(t.cutoff()),t.fingerprint(),erased);return Map.of("id",t.id(),"erasedCount",erased,"replayed",false);});}
+ public Map<String,Object> overview(){var a=actor();var counts=new LinkedHashMap<String,Object>();for(String table:TABLES)counts.put(table.equals(TABLES.get(0))?"plans":"workflows",jdbc.queryForList("SELECT state,COUNT(*) AS count FROM "+table+" WHERE actor_source=? AND actor_id=? GROUP BY state ORDER BY state",a.source(),a.userId()));counts.put("deliveries",jdbc.queryForList("SELECT status,COUNT(*) AS count FROM bi_ai_conversation_delivery WHERE actor_source=? AND actor_id=? GROUP BY status ORDER BY status",a.source(),a.userId()));counts.put("cleanupAudit",jdbc.queryForList("SELECT id,retention_days,cutoff_time,erased_count,create_time FROM bi_ai_cleanup_audit WHERE actor_source=? AND actor_id=? ORDER BY create_time DESC,id DESC LIMIT 20",a.source(),a.userId()));counts.put("usageLast30Days",jdbc.queryForList("SELECT status,COUNT(*) AS count,SUM(input_tokens) AS inputTokens,SUM(output_tokens) AS outputTokens,SUM(duration_ms) AS durationMs FROM bi_ai_run WHERE actor_source=? AND actor_id=? AND create_time >= ? GROUP BY status ORDER BY status",a.source(),a.userId(),utc(System.currentTimeMillis()-Duration.ofDays(30).toMillis())));counts.put("stalledDeliveries",jdbc.queryForObject("SELECT COUNT(*) FROM bi_ai_conversation_delivery WHERE actor_source=? AND actor_id=? AND status='RUNNING' AND update_time < ?",Integer.class,a.source(),a.userId(),utc(System.currentTimeMillis()-300000)));counts.put("automaticCleanup",false);counts.put("notice",NOTICE);same(a);return counts;}
+}

@@ -1,0 +1,21 @@
+rule_files:
+  - ai-operations.rules.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'bi_ai_ops_incidents_open{job="wanfo-bi",instance="synthetic"}'
+        values: '0 0 1 1 1 1 0 0'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: WanfoAIIncidentOpen
+        exp_alerts:
+          - exp_labels:
+              job: wanfo-bi
+              instance: synthetic
+              severity: warning
+            exp_annotations:
+              summary: "AI运维存在未解除告警，请到站内告警中心查看"
+      - eval_time: 7m
+        alertname: WanfoAIIncidentOpen
+        exp_alerts: []

@@ -1,0 +1,11 @@
+package com.wanfo.bi.ai;
+import com.wanfo.bi.service.*;import com.wanfo.bi.security.*;import java.util.*;import org.junit.jupiter.api.Test;import static org.junit.jupiter.api.Assertions.*;import static org.mockito.Mockito.*;
+class AiSupplementaryAssetsTest {
+ final PipelineDefinitionService pipelines=mock(PipelineDefinitionService.class);final MetricSetService sets=mock(MetricSetService.class);final DataFormService forms=mock(DataFormService.class);final DataApiService apis=mock(DataApiService.class);final CapabilityProvider caps=mock(CapabilityProvider.class);final AiReadTools metrics=mock(AiReadTools.class);final ResourceImpactService impact=mock(ResourceImpactService.class);
+ AiSupplementaryAssets service(){return new AiSupplementaryAssets(pipelines,sets,forms,apis,caps,metrics,impact);}
+ @Test void noFunctionPermissionsMeansNoSourceReads(){assertTrue(service().search("").isEmpty());verifyNoInteractions(pipelines,sets,forms,apis,metrics,impact);}
+ @Test void arbitraryIdIsNotReadBeforeAuthorizedList(){when(pipelines.list()).thenReturn(List.of());assertThrows(BiAccessException.class,()->service().evidence("pipeline",9));verify(pipelines,never()).detail(anyLong());}
+ @Test void pipelineProjectionNeverIncludesNodeConfig(){when(pipelines.list()).thenReturn(List.of(Map.of("id",9L,"name","flow")));when(pipelines.detail(9L)).thenReturn(Map.of("revisions",List.of(Map.of("id",1L,"nodes",List.of(Map.of("name","read","configJson","private-value","nodeKey","a")),"edges",List.of(Map.of("source","a","target","b","private","secret"))))));var out=service().evidence("pipeline",9).toString();assertTrue(out.contains("read"));assertFalse(out.contains("private"));assertFalse(out.contains("secret"));}
+ @Test void metricSetCannotRevealUnsharedMemberName(){when(sets.list()).thenReturn(List.of(Map.of("id",9L,"name","set","members",List.of(Map.of("metricId",2L,"name","hidden-member")))));when(metrics.execute(any())).thenThrow(new BiAccessException(403,"denied"));assertFalse(service().evidence("metric-set",9).toString().contains("hidden-member"));}
+ @Test void formSourceIsNotExpandedWithoutDatasetFunctionPermission(){when(forms.list()).thenReturn(List.of(Map.of("id",9L,"name","form","datasetId",2L)));assertFalse(service().evidence("form",9).containsKey("source"));verifyNoInteractions(impact);}
+}

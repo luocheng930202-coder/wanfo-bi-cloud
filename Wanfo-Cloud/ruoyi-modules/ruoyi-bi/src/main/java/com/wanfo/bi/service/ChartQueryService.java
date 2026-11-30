@@ -84,6 +84,14 @@ public class ChartQueryService
         return execute(model);
     }
 
+    /** Acceptance reads never reuse node-local result cache. Normal policies and governor still apply. */
+    public Map<String,Object> queryFresh(QueryModel model) throws Exception {
+        if(model==null)throw new IllegalArgumentException("查询模型不能为空");
+        requireQuery(model.getDatasetId());
+        if(cache!=null)cache.clear(model.getDatasetId());
+        try{return execute(model,false,true);}finally{if(cache!=null)cache.clear(model.getDatasetId());}
+    }
+
     // Only DashboardService calls this with a model resolved from the current published snapshot.
     Map<String,Object> queryForDashboard(QueryModel model) throws Exception {
         if(model==null || model.getDatasetId()==null) throw new IllegalArgumentException("发布查询定义无效");
@@ -101,7 +109,22 @@ public class ChartQueryService
         }
     }
 
-    private Map<String,Object> execute(QueryModel model) throws Exception {
+    /** Internal fixed aggregate: never accepts SQL and never returns key values. Uses normal row/column policy and governor. */
+    public Map<String,Object> keyStatistics(long datasetId, String key) throws Exception {
+        QueryModel model = keyStatisticsModel(datasetId,key);
+        requireQuery(datasetId);
+        return execute(model,true);
+    }
+
+    public static QueryModel keyStatisticsModel(long datasetId,String key) {
+        var model=new QueryModel();model.setDatasetId(datasetId);model.setChartType("table");
+        model.setLimit(1);model.setTimeoutSeconds(15);model.addMetric(key,"COUNT","non_null_count");
+        model.addMetric(key,"COUNT_DISTINCT","distinct_count");return model;
+    }
+
+    private Map<String,Object> execute(QueryModel model) throws Exception {return execute(model,false);}
+    private Map<String,Object> execute(QueryModel model,boolean keyStatistics) throws Exception {return execute(model,keyStatistics,false);}
+    private Map<String,Object> execute(QueryModel model,boolean keyStatistics,boolean forceFresh) throws Exception {
         BiDatasetTableDO ds = datasetMapper.selectById(model.getDatasetId());
         if (ds == null)
         {
@@ -145,6 +168,11 @@ public class ChartQueryService
         scope.denied().forEach(valid::remove);scope.masked().forEach(valid::remove);
         var pivot=model.getPivot()==null?null:com.wanfo.bi.query.PivotQueryPlan.compile(model,restricted.sql(),valid,compiler,restricted.params());
         ChartQueryCompiler.Compiled compiled = pivot==null?compiler.compile(model, restricted.sql(), valid):pivot.query();
+        // The ordinary compiler above validates the field against the authorized projection first.
+        if(keyStatistics){
+            String key="\""+model.getMetrics().get(0).getField().replace("\"","\"\"")+"\"";
+            compiled.sql="SELECT COUNT(*) AS \"total_count\", COUNT("+key+") AS \"non_null_count\", COUNT(DISTINCT "+key+") AS \"distinct_count\" FROM ("+restricted.sql()+") AS key_scope LIMIT 1";
+        }
         List<Object> params=new ArrayList<>();if(pivot==null)params.addAll(restricted.params());params.addAll(compiled.params);
         String sql = compiled.sql;
 
@@ -156,7 +184,7 @@ public class ChartQueryService
         var selectedSources="table".equals(ds.getType())?List.of(datasourceProvider.getById(ds.getDatasourceId())):datasourceProvider.listEnabled();
         long cacheEpoch=cache==null?0:cache.epoch();String cacheKey=null;
         var request=org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-        boolean bypass=request instanceof org.springframework.web.context.request.ServletRequestAttributes attributes && "true".equalsIgnoreCase(attributes.getRequest().getHeader("X-BI-Cache-Bypass"));
+        boolean bypass=forceFresh || keyStatistics || request instanceof org.springframework.web.context.request.ServletRequestAttributes attributes && "true".equalsIgnoreCase(attributes.getRequest().getHeader("X-BI-Cache-Bypass"));
         if(cache!=null && actors!=null && request!=null && !bypass && "table".equals(ds.getType()) && "1".equals(ds.getCacheEnabled())){
             var identity=actors.currentActor();
             List<Object> sourceKeys=new ArrayList<>();

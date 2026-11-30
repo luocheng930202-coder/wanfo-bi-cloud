@@ -8,8 +8,9 @@ export interface DashboardAppearance {glowIntensity?:number|null;visualPreset?:'
 export interface NumberFormat {mode:'number'|'percent';scale:'none'|'thousand'|'wan'|'million'|'yi';decimals:number;grouping:boolean;fixed:boolean;prefix:string;suffix:string;nullText:string}
 export interface Threshold {op:'GT'|'GTE'|'LT'|'LTE'|'EQ'|'NE';value:string;color:string}
 export interface MetricStyle {key:string;format?:NumberFormat|null;rules:Threshold[]}
-export interface PanelStyle {fontSize?:number|null;textColor?:string|null;transparent?:boolean|null;metrics?:MetricStyle[];numberFormat?:NumberFormat|null;showTitle:boolean;titleAlign:'left'|'center'|'right'}
-export type ComponentType = 'chart'|'kpi'|'scene3d'|'text'|'image'|'border'|'line'|'container'|'clock'
+export interface PanelMotion {preset:'none'|'fade'|'rise'|'pulse'|'scan';durationMs:number;delayMs:number;enabled:boolean;numberRoll:boolean}
+export interface PanelStyle {motion?:PanelMotion|null;fontSize?:number|null;textColor?:string|null;transparent?:boolean|null;metrics?:MetricStyle[];numberFormat?:NumberFormat|null;showTitle:boolean;titleAlign:'left'|'center'|'right'}
+export type ComponentType = 'chart'|'kpi'|'scene3d'|'text'|'image'|'border'|'line'|'container'|'clock'|'video'
 export const CLOCK_FORMATS = ['HH:mm:ss','HH:mm','YYYY-MM-DD','YYYY-MM-DD HH:mm','YYYY-MM-DD HH:mm:ss'] as const
 export type ClockFormat = typeof CLOCK_FORMATS[number]
 export interface Decoration {color:string;stroke:number;pattern:'solid'|'dashed'|'dotted';radius:number;direction:'horizontal'|'vertical'}
@@ -17,7 +18,7 @@ export interface ContainerStyle {background:string;borderColor:string;stroke:num
 export interface Scene3DConfig {
   /** Missing version is accepted as the legacy mode-only payload (v1). */
   schemaVersion?:number
-  mode:'map'|'building'|'chart'
+  mode:'map'|'building'|'chart'|'model'
   cameraPreset?:'orbit'|'top'|'front'
   fallbackMode?:'poster'
   rotateEnabled?:boolean
@@ -31,12 +32,14 @@ export function resolveScene3DConfig(value?:Partial<Scene3DConfig>|null):Resolve
   const safeFallback=(fallbackReason:string):ResolvedScene3DConfig=>({schemaVersion:1,mode:'building',cameraPreset:'orbit',fallbackMode:'poster',rotateEnabled:false,zoomEnabled:false,enabled:false,fallbackReason})
   if(!value)return {schemaVersion:1,mode:'building',cameraPreset:'orbit',fallbackMode:'poster',rotateEnabled:true,zoomEnabled:true,enabled:true}
   if(value.schemaVersion!=null && value.schemaVersion!==1)return safeFallback('场景配置版本暂不支持，已显示安全预览')
-  if(!['map','building','chart'].includes(String(value.mode)))return safeFallback('场景类型无效，已显示安全预览')
+  if(!['map','building','chart','model'].includes(String(value.mode)))return safeFallback('场景类型无效，已显示安全预览')
   if(value.cameraPreset!=null && !['orbit','top','front'].includes(value.cameraPreset))return safeFallback('场景视角无效，已显示安全预览')
   if(value.fallbackMode!=null && value.fallbackMode!=='poster')return safeFallback('场景降级策略不受支持，已显示安全预览')
   return {schemaVersion:1,mode:value.mode as Scene3DConfig['mode'],cameraPreset:value.cameraPreset || 'orbit',fallbackMode:'poster',rotateEnabled:value.rotateEnabled!==false,zoomEnabled:value.zoomEnabled!==false,enabled:value.enabled!==false,fallbackReason:value.fallbackReason || undefined}
 }
-export interface PanelContent {container?:ContainerStyle;decoration?:Decoration;scene3d?:Scene3DConfig;text?:string|null;image?:string|null}
+export interface MediaConfig {assetId?:string|null;fit:'contain'|'cover';autoplay:boolean;loop:boolean}
+export interface ModelConfig {assetId?:string|null;nodeField:string;valueField:string;alertAbove?:number|null;normalColor:string;alertColor:string;autoRotate:boolean;playAnimation:boolean}
+export interface PanelContent {navigation?:import('@/utils/biDashboardNavigation').DashboardNavigation;media?:MediaConfig;model?:ModelConfig;container?:ContainerStyle;decoration?:Decoration;scene3d?:Scene3DConfig;text?:string|null;image?:string|null}
 export type PanelChartConfig = Pick<QueryModel,'dimensions'|'metrics'> & {type:ChartDefinition['type'];orderBys:NonNullable<QueryModel['orderBys']>;limit:number;filterTree?:QueryModel['filterTree']}
 export interface Panel { parentKey?:string;hidden?:boolean;groupKey?:string;key:string;chartId?:number|null;title:string;x:number;y:number;w:number;h:number;componentType?:ComponentType;style?:PanelStyle;content?:PanelContent;locked?:boolean;chartConfig?:PanelChartConfig }
 export type PanelLayout = Pick<Panel,'key'|'x'|'y'|'w'|'h'|'locked'|'componentType'|'groupKey'|'hidden'|'parentKey'|'content'|'style'>
@@ -71,3 +74,9 @@ export const dashboardControlOptions=(id:number,key:string,revision:number,input
 
 export const previewDashboard=(definition:DashboardDefinition,input:DashboardInput,id?:number,version?:number):Promise<AjaxResult<{view:DashboardView;payloads:Record<string,PanelResult>}>>=>request({url:id?`/bi/dashboard/${id}/preview`:'/bi/dashboard/preview',method:'post',data:{definition,input,version},timeout:60000})
 export const previewDashboardOptions=(key:string,definition:DashboardDefinition,input:DashboardInput,id?:number,version?:number):Promise<AjaxResult<{values:(string|number)[];truncated:boolean}>>=>request({url:id?`/bi/dashboard/${id}/preview/options/${encodeURIComponent(key)}`:`/bi/dashboard/preview/options/${encodeURIComponent(key)}`,method:'post',data:{definition,input,version},timeout:60000})
+
+export const uploadDashboardMedia=(kind:'video'|'model',file:File)=>{const data=new FormData();data.append('kind',kind);data.append('file',file);return request({url:'/bi/dashboard-media',method:'post',data,headers:{'Content-Type':'multipart/form-data',repeatSubmit:false},timeout:120000})}
+export const getDashboardMedia=(id:string,dashboardId?:number,draft=false,signal?:AbortSignal)=>request({url:'/bi/dashboard-media/'+encodeURIComponent(id)+'/content',params:{dashboardId,draft},responseType:'blob',signal,timeout:120000})
+
+export const dashboardMediaAccess=(id:string,dashboardId?:number,draft=false)=>request({url:'/bi/dashboard-media/'+encodeURIComponent(id)+'/access',params:{dashboardId,draft},timeout:10000})
+export const listDashboardMedia=(kind:'video'|'model')=>request({url:'/bi/dashboard-media',params:{kind}})

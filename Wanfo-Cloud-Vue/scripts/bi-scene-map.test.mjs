@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import {existsSync} from 'node:fs'
 import ts from 'typescript'
 import {gunzipSync} from 'node:zlib'
 import * as THREE from 'three'
@@ -32,7 +33,8 @@ test('data matching uses codes exclusively, keeps zero and ignores duplicate agg
   assert.equal(sceneMapValues(regions,rows,'code','v',false).values.size,0)
   assert.notEqual(sceneMapColor(undefined,10),sceneMapColor(0,10));assert.notEqual(sceneMapColor(-10,10),sceneMapColor(10,10))
 })
-test('the packaged national boundary loads including its auxiliary boundary feature',async()=>{
+const catalogInstalled = existsSync(new URL('../../Wanfo-Cloud/ruoyi-modules/ruoyi-bi/src/main/resources/bi/geo/regions-index.json',import.meta.url))
+test('the packaged national boundary loads including its auxiliary boundary feature',{skip: !catalogInstalled},async()=>{
   const source=JSON.parse(await fs.readFile(new URL('../../Wanfo-Cloud/ruoyi-modules/ruoyi-bi/src/main/resources/bi/geo/china-provinces.json',import.meta.url),'utf8'))
   const regions=prepareSceneMap(source)
   assert.equal(regions.length,source.features.length);assert.ok(regions.some(region=>region.code==='110000'))
@@ -46,7 +48,7 @@ test('drill events use the server field and require a matched value plus an avai
   assert.equal(sceneMapDrill({...context,canDrillDown:false},'110000',values),undefined)
   assert.equal(sceneMapDrill(undefined,'110000',values),undefined)
 })
-test('packaged province and city boundaries triangulate into finite 3D meshes without a GPU',async()=>{
+test('packaged province and city boundaries triangulate into finite 3D meshes without a GPU',{skip: !catalogInstalled},async()=>{
   for(const code of ['110000','320000','320500']){
     const raw=gunzipSync(await fs.readFile(new URL('../../Wanfo-Cloud/ruoyi-modules/ruoyi-bi/src/main/resources/bi/geo/regions/'+code+'.json.gz',import.meta.url)))
     const regions=prepareSceneMap(JSON.parse(raw.toString('utf8')))

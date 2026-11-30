@@ -1,7 +1,6 @@
 package com.wanfo.bi.service;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.LinkedHashMap;
@@ -15,6 +14,7 @@ import com.wanfo.bi.domain.BiDatasourceDO;
 import com.wanfo.bi.datasource.CredentialCipher;
 import com.wanfo.bi.datasource.ConnectorRegistry;
 import com.wanfo.bi.datasource.DbDataSourceProvider;
+import com.wanfo.bi.datasource.JdbcConnectionSettings;
 import com.wanfo.bi.query.CalciteQueryEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -283,22 +283,9 @@ public class BiDataSourceService
     {
         Map<String, Object> result = new LinkedHashMap<>();
         long start = System.currentTimeMillis();
-        String url = ds.getJdbcUrl();
-        String user = ds.getUsername();
-        String pwd = ds.getPassword();
-        // Bound MySQL/Doris connection and socket waits, including URL-specified overrides.
-        if (url != null && url.startsWith("jdbc:mysql:"))
-        {
-            url = url.replaceAll("(?i)([?&])(connectTimeout|socketTimeout)=[^&]*", "$1");
-            url += (url.contains("?") ? "&" : "?") + "connectTimeout=5000&socketTimeout=5000";
-        }
         try
         {
-            if (ds.getDriverClass() != null && !ds.getDriverClass().isBlank())
-            {
-                Class.forName(ds.getDriverClass());
-            }
-            try (Connection conn = DriverManager.getConnection(url, com.wanfo.bi.datasource.JdbcConnectionSettings.properties(ds));
+            try (Connection conn = JdbcConnectionSettings.openProbe(ds);
                  Statement st = conn.createStatement())
             {
                 st.setQueryTimeout(5);
@@ -311,10 +298,7 @@ public class BiDataSourceService
         catch (Exception e)
         {
             result.put("ok", false);
-            result.put("message", e instanceof java.sql.SQLException sql && "28000".equals(sql.getSQLState())
-                    ? "账号或密码错误，或该账号没有连接权限"
-                    : e instanceof ClassNotFoundException ? "未安装所选数据库驱动"
-                    : "连接失败，请检查连接地址、端口、数据库名称和访问权限");
+            result.put("message", JdbcConnectionSettings.probeFailure(ds, e));
         }
         result.put("costMs", System.currentTimeMillis() - start);
         return result;

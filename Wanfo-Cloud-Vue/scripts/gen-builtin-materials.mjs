@@ -33,7 +33,7 @@ function toDataUrl(svg, fill) {
 }
 
 const lines = [
-  '/** Built-in screen materials from DataEase static SVG boards/shapes. Insert as image — no upload. */',
+  '/** Original MIT Wanfo geometric boards/shapes. Stable IDs and image payload interface; no upload. */',
   "export type BuiltinMaterialCategory = 'board' | 'shape'",
   'export interface BuiltinMaterial {id:string;label:string;category:BuiltinMaterialCategory;w:number;h:number;image:string}',
   '',

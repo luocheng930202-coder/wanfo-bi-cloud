@@ -21,7 +21,7 @@ class MetricDefinitionTest {
     CatalogAuditService audit = mock(CatalogAuditService.class);
     JsonMapper json = JsonMapper.builder().build();
     MetricDefinitionService service = new MetricDefinitionService(mapper, datasets, queries, resources, caps,
-            () -> new BiActor("test", 1L, "alice", null, Set.of()), json, publishRequests, glossary, audit);
+            () -> new BiActor("test", 1L, "alice", null, Set.of()), json, publishRequests, glossary, audit, mock(MetricAcceptanceGate.class));
 
     MetricDefinitionTest() {
         var ds = new BiDatasetTableDO();

@@ -7,7 +7,7 @@
                   v-for="item in typeOptions"
                   :key="item.dictId"
                   :label="item.dictName"
-                  :value="item.dictType"
+                  :value="item.dictType ?? ''"
                />
             </el-select>
          </el-form-item>
@@ -26,7 +26,7 @@
                   v-for="dict in sys_normal_disable"
                   :key="dict.value"
                   :label="dict.label"
-                  :value="dict.value"
+                  :value="dict.value ?? ''"
                />
             </el-select>
          </el-form-item>
@@ -52,7 +52,7 @@
                plain
                icon="Edit"
                :disabled="single"
-               @click="handleUpdate"
+               @click="handleUpdate()"
                v-hasPermi="['system:dict:edit']"
             >修改</el-button>
          </el-col>
@@ -62,7 +62,7 @@
                plain
                icon="Delete"
                :disabled="multiple"
-               @click="handleDelete"
+               @click="handleDelete()"
                v-hasPermi="['system:dict:remove']"
             >删除</el-button>
          </el-col>
@@ -157,7 +157,7 @@
                   <el-radio
                      v-for="dict in sys_normal_disable"
                      :key="dict.value"
-                     :value="dict.value"
+                     :value="dict.value ?? ''"
                   >{{ dict.label }}</el-radio>
                </el-radio-group>
             </el-form-item>
@@ -186,7 +186,7 @@ interface ListClassOption {
   label: string
 }
 
-const { proxy } = getCurrentInstance()
+const proxy = getCurrentInstance()!.proxy!
 const { sys_normal_disable } = useDict("sys_normal_disable")
 
 const dataList = ref<SysDictData[]>([])
@@ -241,7 +241,7 @@ function getTypes(dictId: number) {
 /** 查询字典类型列表 */
 function getTypeList() {
   getDictOptionselect().then(response => {
-    typeOptions.value = response.data
+    typeOptions.value = response.data ?? []
   })
 }
 
@@ -315,6 +315,7 @@ function handleUpdate(row?: SysDictData) {
   reset()
   const dictCode = row?.dictCode || ids.value[0]
   getData(dictCode).then(response => {
+    if (!response.data) throw new Error('未返回详情数据')
     form.value = response.data!
     open.value = true
     title.value = "修改字典数据"
@@ -323,7 +324,7 @@ function handleUpdate(row?: SysDictData) {
 
 /** 提交按钮 */
 function submitForm() {
-  proxy.$refs["dataRef"].validate((valid: boolean) => {
+  ;(proxy.$refs["dataRef"] as import('element-plus').FormInstance).validate((valid: boolean) => {
     if (valid) {
       if (form.value.dictCode != undefined) {
         updateData(form.value).then(() => {

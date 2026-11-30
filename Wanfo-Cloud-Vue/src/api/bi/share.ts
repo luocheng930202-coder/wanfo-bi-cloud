@@ -27,7 +27,7 @@ export function listDashboardShares(dashboardId: number): Promise<AjaxResult<Das
   return request({ url: `/bi/dashboard/${dashboardId}/shares` })
 }
 
-export function createDashboardShare(dashboardId: number, data: { dataScope: string; expireDays?: number; password?: string }): Promise<AjaxResult<DashboardShareLink>> {
+export function createDashboardShare(dashboardId: number, data: { dataScope: string; expireDays?: number; expireMinutes?: number; password?: string }): Promise<AjaxResult<DashboardShareLink>> {
   return request({ url: `/bi/dashboard/${dashboardId}/shares`, method: 'post', data })
 }
 
@@ -51,3 +51,6 @@ export function shareLinkUrl(token: string): string {
   const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
   return `${window.location.origin}${base}/bi-share/${encodeURIComponent(token)}`
 }
+
+export const shareDashboardMedia=(token:string,id:string,revision:number,password?:string,signal?:AbortSignal)=>request({url:`/bi/share/${encodeURIComponent(token)}/media/${encodeURIComponent(id)}/content`,params:{revision},headers:shareHeaders(password),responseType:'blob',signal,timeout:120000})
+export const shareDashboardMediaAccess=(token:string,id:string,revision:number,password?:string)=>request({url:`/bi/share/${encodeURIComponent(token)}/media/${encodeURIComponent(id)}/access`,params:{revision},headers:shareHeaders(password),timeout:10000})

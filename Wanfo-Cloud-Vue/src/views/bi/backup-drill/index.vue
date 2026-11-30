@@ -33,7 +33,7 @@
       <li v-for="(w, i) in readiness.summary.warnings" :key="'w'+i">{{ w }}</li>
     </ul>
     <p v-if="readiness?.note" class="note">{{ readiness.note }}</p>
-    <p class="note">备份脚本：<code>scripts/backup-metadata.ps1</code> · Runbook：<code>docs/BACKUP-RESTORE-DRILL.md</code></p>
+    <p class="note">备份脚本：<code>scripts/backup-metadata.ps1</code> · Runbook：<code>docs/备份与恢复演练 Runbook（S3-06 - OPS-010）.md</code></p>
 
     <el-table :data="rows" border>
       <el-table-column prop="id" label="ID" width="70" />

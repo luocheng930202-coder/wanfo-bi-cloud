@@ -1,0 +1,17 @@
+<template>
+ <section><h3>本次查询结果</h3><el-alert :title="modelRequested?'你已请求模型解释这份快照；结果只在当前页面显示，未保存到会话。':snapshot.notice" type="info" :closable="false"/><p v-if="snapshot.limitReached">已达到行数上限，结果可能不完整。</p>
+ <template v-if="snapshot.comparison"><h4>{{snapshot.comparison.kind}}{{snapshot.comparison.mode==='grouped'?'分组比较':'汇总'}} · {{snapshot.comparison.dateField}}</h4><p>本期：[{{snapshot.comparison.currentStart}}, {{snapshot.comparison.currentEndExclusive}})，{{snapshot.comparison.currentDays}}天；对照期：[{{snapshot.comparison.previousStart}}, {{snapshot.comparison.previousEndExclusive}})，{{snapshot.comparison.previousDays}}天（左闭右开）。</p><p>{{snapshot.comparison.notice}}</p><p>“—”表示空值或未定义；零/负对照基数不计算变化率。差额与变化率依据两期原聚合值计算。</p></template>
+ <RelationshipAssessment :value="snapshot.relationshipAssessment"/><el-button @click="exportCsv">导出当前结果 CSV</el-button>
+ <dl v-if="snapshot.columns.length===1 && snapshot.columns[0]==='measure_value' && snapshot.rows.length===1" class="metric-card"><dt>本次分析值</dt><dd>{{snapshot.rows[0]?.measure_value ?? '—'}}</dd></dl><el-table :data="snapshot.rows" empty-text="本次查询无结果"><el-table-column v-for="column in snapshot.columns" :key="column" :prop="column" :label="snapshot.columnLabels?.[column]||queryColumnLabels[column]||column"><template #default="{row}">{{row[column] ?? '—'}}</template></el-table-column></el-table>
+ <figure v-if="bars.length" aria-label="当前结果条形图"><figcaption>{{snapshot.kind==='comparison'?'两期比较条形图（与表格使用同一份数据）':'当前结果条形图（与表格使用同一份数据，非完整排名）'}}</figcaption><div v-for="bar in bars" :key="bar.key" class="bar-row"><span>{{bar.label}}</span><div class="track"><i :style="{left:bar.left+'%',width:bar.width+'%'}" :class="{negative:bar.value<0}"/></div><output>{{bar.value}}</output></div></figure>
+ <p v-else>无分组或数值不适合绘图时，仅显示表格。</p><router-link :to="snapshot.reference">核对查询来源</router-link><router-link v-for="reference in snapshot.references||[]" :key="reference" :to="reference"> · 核对关联来源 {{reference}}</router-link></section>
+</template>
+<script setup lang="ts">
+import {computed} from 'vue'
+import RelationshipAssessment from './RelationshipAssessment.vue'
+import {chartRows,comparisonBars,queryColumnLabels,snapshotCsv,type QuerySnapshot} from '@/utils/aiQueryPresentation'
+const props=defineProps<{snapshot:QuerySnapshot;modelRequested?:boolean}>()
+const bars=computed(()=>props.snapshot.kind==='comparison'?comparisonBars(props.snapshot):chartRows(props.snapshot))
+function exportCsv(){const url=URL.createObjectURL(new Blob([snapshotCsv(props.snapshot)],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='分析结果.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+</script>
+<style scoped>.metric-card{padding:20px;background:var(--el-fill-color-light);border-radius:8px}.metric-card dd{font-size:30px;margin:10px 0 0;font-variant-numeric:tabular-nums}.bar-row{display:grid;grid-template-columns:minmax(80px,1fr) minmax(100px,3fr) minmax(50px,1fr);gap:12px;align-items:center;margin:10px 0}.bar-row span{overflow-wrap:anywhere}.track{position:relative;height:20px;background:var(--el-fill-color-light)}.track:before{position:absolute;left:50%;height:100%;border-left:1px solid var(--el-border-color);content:''}.track i{position:absolute;height:100%;background:var(--el-color-primary)}.track .negative{background:var(--el-color-warning)}figure{margin:24px 0}output{text-align:right}</style>

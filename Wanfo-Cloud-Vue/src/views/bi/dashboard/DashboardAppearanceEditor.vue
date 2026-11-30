@@ -42,6 +42,8 @@ const colors=[{key:'background',label:'画布背景'},{key:'cardBackground',labe
 const imageAccept=IMAGE_ACCEPT
 const busy=ref(false),error=ref('')
 const appearancePacks:Pack[]=[
+  {id:'deep-space',label:'深空紫',swatch:'#A78BFA',appearance:{...defaultAppearance('dark'),background:'#100E20',cardBackground:'#1B1730',textColor:'#EDE9FE',borderColor:'#514176',palette:'ocean',titleSize:18,radius:8,visualPreset:'standard'}},
+  {id:'obsidian-gold',label:'曜石金',swatch:'#E8C477',appearance:{...defaultAppearance('dark'),background:'#141210',cardBackground:'#211E18',textColor:'#F5EAD3',borderColor:'#665337',palette:'warm',titleSize:18,radius:4,visualPreset:'standard'}},
   {id:'hologram-ice',label:'全息冰蓝',swatch:'#42E9FF',appearance:hologramAppearance()},
   {id:'light-business',label:'浅色商务',swatch:'#409EFF',appearance:{...defaultAppearance('light'),palette:'business',titleSize:14,radius:6,visualPreset:'standard'}},
   {id:'light-ocean',label:'浅色海洋',swatch:'#38BDF8',appearance:{theme:'light',background:'#F1F5F9',cardBackground:'#FFFFFF',textColor:'#20324D',borderColor:'#D7E2F0',palette:'ocean',titleSize:16,radius:10,decimals:2,grouping:true,visualPreset:'standard'}},

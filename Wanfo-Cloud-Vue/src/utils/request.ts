@@ -1,3 +1,4 @@
+import {aiConversationRejection} from '@/utils/aiDialogueFailure'
 import axios from 'axios'
 import {isBiQueryUrl,biQueryError} from '@/utils/biQueryError'
 import { ElNotification , ElMessageBox, ElMessage, ElLoading } from 'element-plus'
@@ -84,6 +85,7 @@ service.interceptors.response.use((res: any) => {
       return res.data
     }
     const requestUrl = typeof res.config?.url === 'string' ? res.config.url : ''
+    const aiRejection=aiConversationRejection(requestUrl,code)
     const sharePage = typeof window !== 'undefined' && window.location.pathname.startsWith('/bi-share/')
     if (code === 401 && (sharePage || requestUrl.includes('/bi/share/') || requestUrl.includes('/bi/geo/'))) {
       return Promise.reject(new Error(msg))
@@ -103,6 +105,8 @@ service.interceptors.response.use((res: any) => {
       return Promise.reject(isBiQueryUrl(res.config?.url)?biQueryError({code:401}):'无效的会话，或者会话已过期，请重新登录。')
     } else if (code !== 200 && isBiQueryUrl(res.config?.url)) {
       return Promise.reject(biQueryError(res.data))
+    } else if (aiRejection) {
+      return Promise.reject(aiRejection)
     } else if (code === 500) {
       ElMessage({ message: msg, type: 'error' })
       return Promise.reject(new Error(msg))
@@ -118,6 +122,8 @@ service.interceptors.response.use((res: any) => {
   },
   (error: any) => {
     if (axios.isCancel(error)) return Promise.reject(error)
+    const aiRejection=aiConversationRejection(error.config?.url,error.response?.data?.code??error.response?.status)
+    if(aiRejection)return Promise.reject(aiRejection)
     if (error.config?.skipErrorMessage) return Promise.reject(error)
     if(isBiQueryUrl(error.config?.url))return Promise.reject(biQueryError(error))
     console.log('err' + error)

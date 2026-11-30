@@ -30,7 +30,7 @@
                   v-for="dict in sys_normal_disable"
                   :key="dict.value"
                   :label="dict.label"
-                  :value="dict.value"
+                  :value="dict.value ?? ''"
                />
             </el-select>
          </el-form-item>
@@ -66,7 +66,7 @@
                plain
                icon="Edit"
                :disabled="single"
-               @click="handleUpdate"
+               @click="handleUpdate()"
                v-hasPermi="['system:dict:edit']"
             >修改</el-button>
          </el-col>
@@ -76,7 +76,7 @@
                plain
                icon="Delete"
                :disabled="multiple"
-               @click="handleDelete"
+               @click="handleDelete()"
                v-hasPermi="['system:dict:remove']"
             >删除</el-button>
          </el-col>
@@ -160,7 +160,7 @@
                   <el-radio
                      v-for="dict in sys_normal_disable"
                      :key="dict.value"
-                     :value="dict.value"
+                     :value="dict.value ?? ''"
                   >{{ dict.label }}</el-radio>
                </el-radio-group>
             </el-form-item>
@@ -186,7 +186,7 @@ import useDictStore from '@/store/modules/dict'
 import { listType, getType, delType, addType, updateType, refreshCache } from "@/api/system/dict/type"
 import type { SysDictType, DictTypeQueryParams } from '@/types/api/system/dict'
 
-const { proxy } = getCurrentInstance()
+const proxy = getCurrentInstance()!.proxy!
 const { sys_normal_disable } = useDict("sys_normal_disable")
 
 const typeList = ref<SysDictType[]>([])
@@ -200,7 +200,7 @@ const total = ref<number>(0)
 const title = ref<string>("")
 const dateRange = ref<string[]>([])
 const drawerVisible = ref<boolean>(false)
-const drawerRow = ref<SysDictType[]>([])
+const drawerRow = ref<SysDictType>({})
 
 const data = reactive({
   form: {} as SysDictType,
@@ -290,6 +290,7 @@ function handleUpdate(row?: SysDictType) {
   reset()
   const dictId = row?.dictId || ids.value[0]
   getType(dictId).then(response=> {
+    if (!response.data) throw new Error('未返回详情数据')
     form.value = response.data!
     open.value = true
     title.value = "修改字典类型"
@@ -298,7 +299,7 @@ function handleUpdate(row?: SysDictType) {
 
 /** 提交按钮 */
 function submitForm() {
-  proxy.$refs["dictRef"].validate((valid: boolean) => {
+  ;(proxy.$refs["dictRef"] as import('element-plus').FormInstance).validate((valid: boolean) => {
     if (valid) {
       if (form.value.dictId != undefined) {
         updateType(form.value).then(() => {

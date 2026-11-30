@@ -13,6 +13,13 @@ function option(type,style={},value=20,compact=false) {
   return buildChartPreviewOption({compact,type,definition:{schemaVersion:1,name:'销售额',type,style,query:{datasetId:1,dimensions:[{field:'category'}],metrics:[{field:'value',agg:'SUM',alias:'value'}]}},result:{columns:['category','value'],rows:[{category:'A',value}],rowCount:1,costMs:1},labels:{value:'销售额'},formatFor:()=>undefined})
 }
 
+test('horizontal rankings display the first returned result at the top without reordering data',()=>{
+ const result=buildChartPreviewOption({type:'hbar',definition:{schemaVersion:1,name:'排行',type:'hbar',query:{datasetId:1,dimensions:[{field:'category'}],metrics:[{field:'value',agg:'SUM',alias:'value'}]}},result:{columns:['category','value'],rows:[{category:'高',value:90},{category:'低',value:10}],rowCount:2,costMs:1},labels:{value:'金额'},formatFor:()=>undefined})
+ assert.equal(result.yAxis.inverse,true)
+ assert.deepEqual(result.yAxis.data,['高','低'])
+ assert.deepEqual(result.series[0].data,[90,10])
+})
+
 test('embedded plots reserve less chrome while retaining raw values and gauge bounds',()=>{
  const regular=option('bar',{showLegend:false}),compact=option('bar',{showLegend:false},20,true)
  assert.ok(compact.grid.top<regular.grid.top)

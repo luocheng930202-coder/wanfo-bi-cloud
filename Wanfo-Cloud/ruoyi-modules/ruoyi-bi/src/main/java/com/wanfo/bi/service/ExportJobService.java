@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 /** Async export of saved charts or published dashboard panels. Never accepts a client QueryModel. */
 @Service
 public class ExportJobService {
+ @org.springframework.beans.factory.annotation.Value("${bi.background.enabled:true}") private boolean backgroundEnabled=true;
     public record Submit(String sourceType, Long sourceId, String panelKey, Integer revision, String format, String name, Map<String,Object> input) { }
     public record File(String name, String type, byte[] bytes, int rowCount) { }
     private static final int MAX_BYTES = 8 * 1024 * 1024;
@@ -28,7 +29,7 @@ public class ExportJobService {
             CapabilityProvider caps, CurrentActorProvider actors, ObjectMapper json, @Qualifier("biExportExecutor") Executor executor, LiveActorResolver live) {
         this.mapper=mapper;this.charts=charts;this.dashboards=dashboards;this.caps=caps;this.actors=actors;this.json=json;this.executor=executor;this.live=live;
     }
-    @PostConstruct void recover() { mapper.recover(); mapper.purge(); }
+    @PostConstruct void recover() {if(!backgroundEnabled)return; mapper.recover(); mapper.purge(); }
     public List<Map<String,Object>> list() {
         caps.require("bi:export:list");
         mapper.purge();

@@ -1,0 +1,34 @@
+{
+  "embedding": {
+    "repository": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+    "file": "onnx/model_quint8_avx2.onnx",
+    "dimension": 384,
+    "files": {
+      "onnx/model_quint8_avx2.onnx": {
+        "size": 118453870,
+        "sha256": "98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f"
+      },
+      "tokenizer.json": {
+        "size": 9081518,
+        "sha256": "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8"
+      }
+    }
+  },
+  "reranker": {
+    "repository": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+    "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+    "file": "onnx/model_quint8_avx2.onnx",
+    "dimension": 1,
+    "files": {
+      "onnx/model_quint8_avx2.onnx": {
+        "size": 118620016,
+        "sha256": "6c2513767fb63d008a4377bef7a7a3555433d9436342bb53e35a3a72ffc52d4b"
+      },
+      "tokenizer.json": {
+        "size": 17082660,
+        "sha256": "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626"
+      }
+    }
+  }
+}

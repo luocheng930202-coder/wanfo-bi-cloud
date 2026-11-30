@@ -27,8 +27,8 @@ spring:
       strict: true
       datasource:
         master:
-          driver-class-name: com.mysql.cj.jdbc.Driver
-          url: jdbc:mysql://${WANFO_DB_HOST:127.0.0.1}:${WANFO_DB_PORT:3306}/${WANFO_DB_NAME:wanfo_bi}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+          driver-class-name: ${WANFO_DB_JDBC_DRIVER:com.mysql.cj.jdbc.Driver}
+          url: ${WANFO_DB_JDBC_URL:jdbc:mysql://${WANFO_DB_HOST:127.0.0.1}:${WANFO_DB_PORT:3306}/${WANFO_DB_NAME:wanfo_bi}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
           username: ${WANFO_DB_USER}
           password: ${WANFO_DB_PASSWORD}
       druid:

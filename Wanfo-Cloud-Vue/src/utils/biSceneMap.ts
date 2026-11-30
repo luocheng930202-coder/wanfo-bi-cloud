@@ -1,7 +1,7 @@
 import {sceneData} from './biSceneData'
 import type {MapContext} from '@/api/bi/chart'
 export type MapPoint=[number,number]
-export interface SceneMapRegion {code:string;name:string;polygons:MapPoint[][][];path:string}
+export interface SceneMapRegion {code:string;name:string;polygons:MapPoint[][][];path:string;projection?:{cx:number;cy:number;scale:number}}
 /** Plate carree display: longitude/latitude axes share a scale. Not a surveying projection. */
 export function prepareSceneMap(input:unknown):SceneMapRegion[] {
   const geo=input as {type?:string;features?:{properties?:{adcode?:unknown;name?:unknown;adchar?:unknown};geometry?:{type?:string;coordinates?:unknown}}[]}
@@ -37,7 +37,7 @@ export function prepareSceneMap(input:unknown):SceneMapRegion[] {
   const scale=Math.min(12/spanX,8/spanY),cx=(minX+maxX)/2,cy=(minY+maxY)/2
   return regions.map(region=>{
     const polygons=region.polygons.map(polygon=>polygon.map(ring=>ring.map(([x,y])=>[(x-cx)*scale,(y-cy)*scale] as MapPoint)))
-    return {...region,polygons,path:polygons.flatMap(polygon=>polygon.map(ring=>'M'+ring.map(([x,y])=>x.toFixed(4)+','+(-y).toFixed(4)).join('L')+'Z')).join('')}
+    return {...region,polygons,projection:{cx,cy,scale},path:polygons.flatMap(polygon=>polygon.map(ring=>'M'+ring.map(([x,y])=>x.toFixed(4)+','+(-y).toFixed(4)).join('L')+'Z')).join('')}
   })
 }
 export function sceneMapValues(regions:SceneMapRegion[],rows:Record<string,unknown>[],dimension:string|undefined,metric:string|undefined,codeMode:boolean) {

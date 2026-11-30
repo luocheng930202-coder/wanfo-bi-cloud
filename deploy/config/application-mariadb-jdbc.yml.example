@@ -1,0 +1,9 @@
+# Import after application-dev.yml for a MariaDB Connector/J delivery.
+# These defaults are for the loopback Compose test database.
+spring:
+  datasource:
+    dynamic:
+      datasource:
+        master:
+          driver-class-name: org.mariadb.jdbc.Driver
+          url: ${WANFO_DB_JDBC_URL:jdbc:mariadb://${WANFO_DB_HOST:127.0.0.1}:${WANFO_DB_PORT:3306}/${WANFO_DB_NAME:wanfo_bi}?sslMode=disable&allowPublicKeyRetrieval=true&allowLocalInfile=false&connectionTimeZone=Asia/Shanghai&preserveInstants=true}

@@ -24,6 +24,7 @@ import org.springframework.stereotype.Component;
  * @author zhengliang
  */
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="bi.background.enabled",havingValue="true",matchIfMissing=true)
 @Order(100)
 public class BiDataSourceInitializer implements ApplicationRunner
 {

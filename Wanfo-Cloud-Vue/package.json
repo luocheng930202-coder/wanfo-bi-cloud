@@ -9,6 +9,7 @@
     "dev": "vite",
     "typecheck": "vue-tsc --noEmit --pretty false",
     "typecheck:bi": "node scripts/typecheck-bi.mjs",
+    "test:ai-events": "node scripts/test-ai-conversation-events.mjs",
     "build:prod": "vite build",
     "build:stage": "vite build --mode staging",
     "preview": "vite preview"

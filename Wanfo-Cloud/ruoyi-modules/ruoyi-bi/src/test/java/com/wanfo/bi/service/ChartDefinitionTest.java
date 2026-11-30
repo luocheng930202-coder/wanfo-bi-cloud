@@ -75,6 +75,8 @@ class ChartDefinitionTest {
         verify(mapper,never()).insert(any());
     }
     @Test void savedMapQueriesReaggregateAtChildFieldThroughTheSameViewerQueryService() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(GeoCatalog.class.getResource("/bi/geo/regions-index.json") != null,
+                "Optional boundary dataset required");
         var q=new QueryModel();q.setDatasetId(9L);q.addDimension("province","province");q.addMetric("id","COUNT","n");
         var a=new com.wanfo.bi.domain.chart.ChartAdvancedOptions();a.setMapFields(new com.wanfo.bi.domain.chart.ChartAdvancedOptions.MapFields("province","city",null));
         var d=new ChartDefinitionService.Definition(1,"地图","map",q,null,a);

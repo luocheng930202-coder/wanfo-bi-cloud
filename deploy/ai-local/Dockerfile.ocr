@@ -1,0 +1,14 @@
+FROM ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852
+# Bootstrap system CA roots through Ubuntu's signed main repository, then use HTTPS.
+RUN cp /etc/apt/sources.list.d/ubuntu.sources /tmp/ubuntu.sources.saved \
+ && sed -i 's/^Components:.*/Components: main/' /etc/apt/sources.list.d/ubuntu.sources \
+ && apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && mv /tmp/ubuntu.sources.saved /etc/apt/sources.list.d/ubuntu.sources \
+ && sed -i 's|http://|https://|g' /etc/apt/sources.list.d/ubuntu.sources \
+ && apt-get -o Acquire::Retries=2 -o Acquire::https::Timeout=20 update \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim poppler-utils python3 \
+ && rm -rf /var/lib/apt/lists/*
+COPY pdf_ocr_worker.py /opt/pdf_ocr_worker.py
+USER 65534:65534
+ENTRYPOINT ["timeout","--signal=TERM","--kill-after=2s","25s","tesseract"]

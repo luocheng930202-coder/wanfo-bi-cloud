@@ -29,7 +29,7 @@ const props=withDefaults(defineProps<{modelValue:FilterNode;fields:Field[];depth
 const emit=defineEmits<{(event:'update:modelValue',value:FilterNode):void;(event:'remove'):void}>()
 const operators:Record<string,string>={EQ:'等于',NE:'不等于',GT:'大于',GTE:'大于等于',LT:'小于',LTE:'小于等于',LIKE:'匹配',NOT_LIKE:'不匹配',IN:'包含于',NOT_IN:'不包含于',BETWEEN:'区间',IS_NULL:'为空',IS_NOT_NULL:'不为空'}
 const isGroup=computed(()=>'logic' in props.modelValue && ['AND','OR'].includes(String(props.modelValue.logic)))
-const group=computed(()=>props.modelValue as {logic:'AND'|'OR';children:FilterNode[]})
+const group=computed(()=>{const value=props.modelValue as {logic:'AND'|'OR';children:FilterNode[]};return {...value,children:Array.isArray(value.children)?value.children:[]}})
 const condition=computed(()=>props.modelValue as Condition)
 const range=computed(()=>Array.isArray(condition.value.value)?condition.value.value.map(String):['',''])
 const list=computed(()=>Array.isArray(condition.value.value)?condition.value.value.map(String):[])

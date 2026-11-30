@@ -654,9 +654,12 @@ public class DatasetService
             List<String> physicalFields=fields.stream().filter(f->!"1".equals(f.getExtFlag())).map(BiDatasetFieldDO::getOriginName).toList();
             Map<String,String> sourceMappings=physicalSourceMappings(fields);
             String physicalBase=dataset.getModelJson()!=null&&!dataset.getModelJson().isBlank()?dataset.getUnionSql():catalog.savedPlan(source.getSchemaName(),dataset.getSourceCatalog(),dataset.getSourceTable(),physicalFields,sourceMappings).sql();
-            conn=DatasetSqlNodeService.isSqlNode(dataset)?engine.open(List.of(source)):engine.borrowConnection(source.getSchemaName());
+            // Saved plans use logical Calcite schema names and identifier quoting,
+            // including plain table datasets. Never execute them on a native JDBC
+            // connection (whose catalog and quote dialect may differ).
+            conn=engine.open(List.of(source));
             var bound=com.wanfo.bi.query.SqlTemplateParameters.compile(physicalBase,DatasetSqlNodeService.isSqlNode(dataset)?new tools.jackson.databind.ObjectMapper().readValue(dataset.getModelJson(),com.wanfo.bi.domain.dataset.DatasetJoinModel.class).getSqlParameters():null,Map.of(),false);
-            String quote=conn.getMetaData().getIdentifierQuoteString().trim();base=DatasetQueryBaseBuilder.expand(bound.sql(),fields,quote);params=bound.params();
+            String quote=conn.getMetaData().getIdentifierQuoteString().trim();base=DatasetQueryBaseBuilder.expand(DatasetQueryBaseBuilder.forCalcite(bound.sql(),source.getSchemaName(),dataset.getSourceCatalog()),fields,quote);params=bound.params();
             Map<String,String> fieldTypes=new LinkedHashMap<>();for(BiDatasetFieldDO field:fields)fieldTypes.put(field.getOriginName(),String.valueOf(field.getOriginType()));
             var scope=policies.resolve(id);var access=DataPolicyCompiler.compile(new ArrayList<>(fieldTypes.keySet()),fieldTypes,quote,scope);
             columns=access.columns();types=columns.stream().map(fieldTypes::get).toList();var allParams=new ArrayList<Object>(params);allParams.addAll(access.params());params=allParams;
@@ -687,9 +690,9 @@ public class DatasetService
             long duplicateRows=0;
             if(!columns.isEmpty()){
                 String groupFields=columns.stream().map(c->qualityIdentifier(quote,c)).collect(Collectors.joining(", "));
-                String duplicateSql="SELECT COALESCE(SUM(duplicate_count - 1), 0) FROM (SELECT COUNT(*) AS duplicate_count FROM "+relation+" GROUP BY "+groupFields+" HAVING COUNT(*) > 1) duplicate_groups";
+                String duplicateSql="SELECT COUNT(*) AS duplicate_count FROM "+relation+" GROUP BY "+groupFields+" HAVING COUNT(*) > 1";
                 try(java.sql.PreparedStatement statement=conn.prepareStatement(duplicateSql)){
-                    statement.setQueryTimeout(timeoutSeconds);bindQualityParams(statement,params);try(java.sql.ResultSet rs=statement.executeQuery()){if(!rs.next())throw new IllegalStateException("重复行统计没有返回结果");duplicateRows=rs.getLong(1);}
+                    statement.setQueryTimeout(timeoutSeconds);bindQualityParams(statement,params);try(java.sql.ResultSet rs=statement.executeQuery()){while(rs.next())duplicateRows+=rs.getLong(1)-1;}
                 }
             }
             return DatasetQuality.fullScan(columns,rowCount,nullCounts,distinctCounts,duplicateRows,System.currentTimeMillis()-started);

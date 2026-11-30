@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import {existsSync} from 'node:fs'
 import ts from 'typescript'
 import {test} from 'node:test'
 let bundle=`export function metricResultKey(m){return m.alias || (m.agg==='NONE'?m.field:m.agg.toLowerCase()+'_'+m.field)}\nexport function defaultMapScope(){return 'china-provinces'}\nexport function normalizeProvinceName(value){return value}\n`
@@ -8,10 +9,14 @@ for(const file of ['biTheme.ts','biMapRegions.ts','biPresentation.ts','biChartPr
  bundle+=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText+'\n'
 }
 const {mapScopeCode,geoDisplayLevel,geoTree,matchGeoFeature,mapMatchWarning,buildMapPreviewOption,validateMapConfig,mapPieceColor,mapDrillNames}=await import('data:text/javascript;base64,'+Buffer.from(bundle).toString('base64'))
-const catalog=JSON.parse(await fs.readFile(new URL('../../Wanfo-Cloud/ruoyi-modules/ruoyi-bi/src/main/resources/bi/geo/regions-index.json',import.meta.url),'utf8'))
+const catalogFile = new URL('../../Wanfo-Cloud/ruoyi-modules/ruoyi-bi/src/main/resources/bi/geo/regions-index.json',import.meta.url)
+test('a deployment without boundaries offers no region tree', () => {
+ assert.deepEqual(geoTree({regions: []}), [])
+})
 const features=[{adcode:330100,name:'杭州市'},{adcode:330500,name:'湖州市'}]
 function definition(mode='code'){return {schemaVersion:1,type:'map',name:'地图',advanced:{mapScope:'330000',mapValueMode:mode},query:{datasetId:1,dimensions:[{field:'city'}],metrics:[{field:'amount',agg:'SUM',alias:'value'}]}}}
-test('catalog covers country, province, city and county, including municipality shortcuts',()=>{
+test('catalog covers country, province, city and county, including municipality shortcuts',{skip: !existsSync(catalogFile)},async()=>{
+ const catalog=JSON.parse(await fs.readFile(catalogFile,'utf8'))
  assert.ok(catalog.regions.length>3000);assert.equal(geoDisplayLevel(catalog,'100000'),'province')
  assert.equal(geoDisplayLevel(catalog,'330000'),'city');assert.equal(geoDisplayLevel(catalog,'330100'),'county')
  assert.equal(geoDisplayLevel(catalog,'110000'),'county');assert.equal(geoDisplayLevel(catalog,'460000'),'city')

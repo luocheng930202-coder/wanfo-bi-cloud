@@ -1,4 +1,4 @@
-import { createWebHistory, createRouter, type RouteLocationGeneric } from 'vue-router'
+import { createWebHistory, createRouter, type RouteLocationGeneric, type RouteRecordRaw } from 'vue-router'
 /* Layout */
 import Layout from '@/layout/index.vue'
 
@@ -25,13 +25,18 @@ import Layout from '@/layout/index.vue'
  */
 
 // 公共路由
-export const constantRoutes = [
+export type AppRoute = RouteRecordRaw & {hidden?:boolean;alwaysShow?:boolean;permissions?:string[];roles?:string[];query?:string;children?:AppRoute[]}
+export const constantRoutes: AppRoute[] = [
   {
     path: '/bi-admin',
     component: Layout,
     hidden: true,
     children: [
       { path: 'workbench', name: 'BiWorkbench', component: () => import('@/views/bi/workbench/index.vue'), meta: { title: '工作台', noCache: true, activeMenu: '/bi-admin/workbench' } },
+      { path: 'asset-evidence/:type/:id', name: 'BiAssetEvidence', component: () => import('@/views/bi/ai/AssetEvidence.vue'), meta: { title: '资产引用证据', noCache: true, activeMenu: '/bi-admin/ai-assistant' } },
+      { path: 'ai-assistant', name: 'BiAiAssistant', component: () => import('@/views/bi/ai/Assistant.vue'), meta: { title: '数据资产助手', noCache: true, activeMenu: '/bi-admin/ai-assistant' } },
+      { path: 'ai-semantics', name: 'BiAiSemantics', component: () => import('@/views/bi/ai/SemanticSettings.vue'), meta: { title: 'AI 业务语义', noCache: true, activeMenu: '/bi-admin/ai-semantics' } },
+      { path: 'ai-settings', name: 'BiAiSettings', component: () => import('@/views/bi/ai/ProviderSettings.vue'), meta: { title: 'AI 模型配置', noCache: true, activeMenu: '/bi-admin/ai-settings' } },
       { path: 'query-monitor', name: 'BiQueryMonitor', component: () => import('@/views/bi/query-monitor/index.vue'), meta: { title: '查询监控', noCache: true, activeMenu: '/bi-admin/query-monitor' } },
       { path: 'catalog', name: 'BiCatalog', component: () => import('@/views/bi/catalog/index.vue'), meta: { title: '数据资产目录', noCache: true, activeMenu: '/bi-admin/catalog' } },
       { path: 'screen-lab', name: 'BiCanteen3DScreenLab', component: () => import('@/views/bi/dashboard/SmartCanteenScreen.vue'), meta: { title: '智慧食堂大屏原型', noCache: true, activeMenu: '/bi-admin/dashboard' } },
@@ -110,7 +115,6 @@ export const constantRoutes = [
       {
         path: '/index',
         redirect: '/bi-admin/workbench',
-        component: () => import('@/views/index.vue'),
         name: 'Index',
         meta: { title: '首页', icon: 'dashboard', affix: true }
       }
@@ -158,7 +162,7 @@ export const constantRoutes = [
 ]
 
 // 动态路由，基于用户权限动态去加载
-export const dynamicRoutes = [
+export const dynamicRoutes: AppRoute[] = [
   {
     path: '/system/user-auth',
     component: Layout,

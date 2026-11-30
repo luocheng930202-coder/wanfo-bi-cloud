@@ -58,3 +58,23 @@ test('seasonal forecast requires explicit time grain, gap policy, metric and int
   d.query.dimensions[0].timeFill='none';assert.ok(errors(d).some(i=>i.code==='forecast-roles'))
   d.query.dimensions[0].timeFill='null';d.advanced.analysis.forecastMetricDefinition='短';assert.ok(errors(d).some(i=>i.code==='forecast-definition'))
 })
+
+test('reopened server DTO retains nested date range filters with null group-only fields',()=>{
+  const d=chart()
+  d.query.filterTree={logic:'AND',field:null,op:null,value:null,children:[
+    {field:'date',op:'BETWEEN',value:['2026-11-01','2026-11-22'],logic:null,children:null}
+  ]}
+  assert.deepEqual(errors(d),[])
+  d.query.filters=[{field:'amount',op:'GT',value:0,logic:null,children:null}]
+  assert.deepEqual(errors(d),[])
+  d.query.filterTree.children[0].field='revoked_date'
+  assert.ok(errors(d).some(i=>i.code==='field'))
+})
+
+test('malformed saved filter groups produce actionable errors rather than a blank page',()=>{
+  const d=chart()
+  for(const tree of [{logic:'AND',children:null},{logic:'XOR',children:[]},{logic:'AND',children:[null]}]){
+    d.query.filterTree=tree
+    assert.ok(errors(d).some(i=>i.code==='filter'))
+  }
+})

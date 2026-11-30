@@ -4,6 +4,7 @@ import createAutoImport from './auto-import'
 import createSvgIcon from './svg-icon'
 import createCompression from './compression'
 import createSetupExtend from './setup-extend'
+import thirdPartyNotices from './third-party-notices'
 import { PluginOption } from 'vite'
 
 export default function createVitePlugins(viteEnv: Record<string, string>, isBuild = false) {
@@ -12,5 +13,6 @@ export default function createVitePlugins(viteEnv: Record<string, string>, isBui
   vitePlugins.push(createSetupExtend())
   vitePlugins.push(createSvgIcon(isBuild))
   isBuild && vitePlugins.push(...createCompression(viteEnv))
+  if (isBuild) vitePlugins.push(thirdPartyNotices())
   return vitePlugins
 }

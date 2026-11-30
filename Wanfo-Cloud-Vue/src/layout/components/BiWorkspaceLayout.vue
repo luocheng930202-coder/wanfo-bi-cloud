@@ -136,6 +136,9 @@ const platformGroups: NavGroup[] = [
     label: '治理与运维',
     items: [
       { path: '/bi-admin/access-requests', label: '访问申请', icon: Document, permission: 'bi:datasource:model' },
+      { path: '/bi-admin/ai-assistant', label: '数据资产助手', icon: Monitor, permission: 'bi:ai:use' },
+      { path: '/bi-admin/ai-semantics', label: 'AI 业务语义', icon: Monitor, permission: 'bi:ai:manage' },
+      { path: '/bi-admin/ai-settings', label: 'AI 模型配置', icon: Monitor, permission: 'bi:resource:admin' },
       { path: '/bi-admin/query-monitor', label: '查询监控', icon: TrendCharts, permission: 'bi:resource:admin' },
       { path: '/bi-admin/backup-drills', label: '备份与演练', icon: Monitor, permission: 'bi:resource:admin' }
     ]
@@ -165,7 +168,7 @@ const domainCatalog:Record<DomainId,NavGroup[]>={
  develop:section('develop',['datasource','dataset','pipeline','warehouse']),
  govern:section('govern',['catalog','lineage','field-standard','glossary','access-requests']),
  analyze:section('analyze',['chart','dashboard','metric','metric-set','template','form']),
- ops:section('ops',['task-center','query-monitor','data-api','subscription','export','backup-drills'])
+ ops:section('ops',['ai-assistant','ai-semantics','ai-settings','task-center','query-monitor','data-api','subscription','export','backup-drills'])
 }
 const availableDomains=computed(()=>domains.filter(d=>d.id==='system'||d.id==='monitor'?systemMenus.value.some(r=>r.path==='/'+d.id):filterGroups(domainCatalog[d.id]).length>0))
 

@@ -54,6 +54,7 @@ import com.wanfo.bi.security.LiveActorResolver;
 
 @Service
 public class QualityTaskService {
+ @org.springframework.beans.factory.annotation.Value("${bi.background.enabled:true}") private boolean backgroundEnabled=true;
     public record CreateTask(String name,Long ruleSetId,String scanScope,Integer timeoutSeconds,String scheduleType,Integer intervalMinutes,Integer retryLimit){}
     private static final Set<String> EXECUTABLE_RULES=Set.of("NOT_NULL","UNIQUE","NULL_RATE_MAX","RANGE","REGEX","FRESHNESS","RECONCILIATION");
     private static final int VALUE_RULE_SAMPLE_LIMIT=10_000;
@@ -91,7 +92,7 @@ public class QualityTaskService {
     }
 
     @EventListener(ApplicationReadyEvent.class)
-    public void recoverInterruptedRuns(){int recovered=mapper.recoverInterruptedRuns();if(recovered>0)org.slf4j.LoggerFactory.getLogger(QualityTaskService.class).warn("Marked {} unfinished quality run(s) interrupted after service restart",recovered);}
+    public void recoverInterruptedRuns(){if(!backgroundEnabled)return;int recovered=mapper.recoverInterruptedRuns();if(recovered>0)org.slf4j.LoggerFactory.getLogger(QualityTaskService.class).warn("Marked {} unfinished quality run(s) interrupted after service restart",recovered);}
 
     public List<Map<String,Object>> list(Long datasetId){requireDataset(datasetId,false);return mapper.listTasks(datasetId);}
 
@@ -246,7 +247,7 @@ public class QualityTaskService {
         for(Object column:columns)if(column instanceof Map<?,?> values){Map<String,Object> mapped=new LinkedHashMap<>();values.forEach((key,value)->mapped.put(String.valueOf(key),value));byField.put(String.valueOf(mapped.get("field")),mapped);}
         long rows=number(report.getOrDefault("scannedRows",report.getOrDefault("sampledRows",0)));int total=0,passed=0,failed=0;long issues=0;
         boolean needsSamples=rules.stream().filter(rule->enabled(rule.get("enabled"))).map(rule->String.valueOf(rule.get("type"))).anyMatch(type->Set.of("RANGE","REGEX","FRESHNESS").contains(type));
-        List<Map<String,Object>> sampleRows=needsSamples?sampleRows(datasetId):List.of();
+        List<Map<String,Object>> sampleRows=needsSamples?valueRuleRows(datasetService,datasetId,full,rows):List.of();
         Long previousRows=null;
         for(Map<String,Object> rule:rules){if(!enabled(rule.get("enabled")))continue;total++;String type=String.valueOf(rule.get("type"));String field=rule.get("field")==null||String.valueOf(rule.get("field")).isBlank()?null:String.valueOf(rule.get("field"));Map<String,Object> stats=field==null?null:byField.get(field);
             if(Set.of("NOT_NULL","UNIQUE","NULL_RATE_MAX").contains(type)&&stats==null)throw new IllegalArgumentException("质量规则字段已失效");
@@ -298,12 +299,13 @@ public class QualityTaskService {
         }
     }
 
-    private List<Map<String,Object>> sampleRows(long datasetId)throws Exception{
-        Map<String,Object> preview=datasetService.preview(datasetId,VALUE_RULE_SAMPLE_LIMIT);
+    static List<Map<String,Object>> valueRuleRows(DatasetService datasetService,long datasetId,boolean full,long expectedRows)throws Exception{
+        Map<String,Object> preview=datasetService.boundedExtract(datasetId,VALUE_RULE_SAMPLE_LIMIT);
         Object rawRows=preview.get("rows");
         if(!(rawRows instanceof List<?> rows))return List.of();
         List<Map<String,Object>> records=new ArrayList<>();
         for(Object row:rows)if(row instanceof Map<?,?> map){Map<String,Object> record=new LinkedHashMap<>();map.forEach((k,v)->record.put(String.valueOf(k),v));records.add(record);}
+        if(full && records.size()<expectedRows)throw new IllegalArgumentException("值规则有界抽取未覆盖全量数据，请缩小数据集范围后重试；不能以部分样本判定全量通过");
         return records;
     }
 

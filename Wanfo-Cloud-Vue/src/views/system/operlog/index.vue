@@ -39,7 +39,7 @@
                   v-for="dict in sys_oper_type"
                   :key="dict.value"
                   :label="dict.label"
-                  :value="dict.value"
+                  :value="dict.value ?? ''"
                />
             </el-select>
          </el-form-item>
@@ -54,7 +54,7 @@
                   v-for="dict in sys_common_status"
                   :key="dict.value"
                   :label="dict.label"
-                  :value="dict.value"
+                  :value="dict.value ?? ''"
                />
             </el-select>
          </el-form-item>
@@ -82,7 +82,7 @@
                plain
                icon="Delete"
                :disabled="multiple"
-               @click="handleDelete"
+               @click="handleDelete()"
                v-hasPermi="['system:operlog:remove']"
             >删除</el-button>
          </el-col>
@@ -136,7 +136,7 @@
          </el-table-column>
          <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
             <template #default="scope">
-               <el-button link type="primary" icon="View" @click="handleDetail(scope.row, scope.index)" v-hasPermi="['system:operlog:query']">详细</el-button>
+               <el-button link type="primary" icon="View" @click="handleDetail(scope.row)" v-hasPermi="['system:operlog:query']">详细</el-button>
             </template>
          </el-table-column>
       </el-table>
@@ -158,7 +158,7 @@ import OperlogDetail from './detail.vue'
 import { list, delOperlog, cleanOperlog } from "@/api/system/operlog"
 import type { SysOperLog, OperlogQueryParams } from '@/types/api/system/operlog'
 
-const { proxy } = getCurrentInstance()
+const proxy = getCurrentInstance()!.proxy!
 const { sys_oper_type, sys_common_status } = useDict("sys_oper_type", "sys_common_status")
 
 const operlogList = ref<SysOperLog[]>([])
@@ -172,7 +172,7 @@ const multiple = ref<boolean>(true)
 const total = ref<number>(0)
 const title = ref<string>("")
 const dateRange = ref<string[]>([])
-const defaultSort = ref({ prop: "operTime", order: "descending" })
+const defaultSort = ref<import('element-plus').Sort>({ prop: "operTime", order: "descending" })
 
 const data = reactive({
   form: {} as SysOperLog,
@@ -210,7 +210,7 @@ function resetQuery() {
   dateRange.value = []
   proxy.resetForm("queryRef")
   queryParams.value.pageNum = 1
-  proxy.$refs["operlogRef"].sort(defaultSort.value.prop, defaultSort.value.order)
+  ;(proxy.$refs["operlogRef"] as import('element-plus').TableInstance).sort(defaultSort.value.prop, defaultSort.value.order)
 }
 
 /** 多选框选中数据 */

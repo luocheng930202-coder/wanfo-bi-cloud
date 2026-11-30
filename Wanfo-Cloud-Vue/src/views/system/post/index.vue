@@ -25,7 +25,7 @@
                   v-for="dict in sys_normal_disable"
                   :key="dict.value"
                   :label="dict.label"
-                  :value="dict.value"
+                  :value="dict.value ?? ''"
                />
             </el-select>
          </el-form-item>
@@ -51,7 +51,7 @@
                plain
                icon="Edit"
                :disabled="single"
-               @click="handleUpdate"
+               @click="handleUpdate()"
                v-hasPermi="['system:post:edit']"
             >修改</el-button>
          </el-col>
@@ -61,7 +61,7 @@
                plain
                icon="Delete"
                :disabled="multiple"
-               @click="handleDelete"
+               @click="handleDelete()"
                v-hasPermi="['system:post:remove']"
             >删除</el-button>
          </el-col>
@@ -126,7 +126,7 @@
                   <el-radio
                      v-for="dict in sys_normal_disable"
                      :key="dict.value"
-                     :value="dict.value"
+                     :value="dict.value ?? ''"
                   >{{ dict.label }}</el-radio>
                </el-radio-group>
             </el-form-item>
@@ -148,7 +148,7 @@
 import { listPost, addPost, delPost, getPost, updatePost } from "@/api/system/post"
 import type { SysPost, PostQueryParams } from '@/types/api/system/post'
 
-const { proxy } = getCurrentInstance()
+const proxy = getCurrentInstance()!.proxy!
 const { sys_normal_disable } = useDict("sys_normal_disable")
 
 const postList = ref<SysPost[]>([])
@@ -239,6 +239,7 @@ function handleUpdate(row?: SysPost) {
   reset()
   const postId = row?.postId || ids.value[0]
   getPost(postId).then(response => {
+    if (!response.data) throw new Error('未返回详情数据')
     form.value = response.data!
     open.value = true
     title.value = "修改岗位"
@@ -247,7 +248,7 @@ function handleUpdate(row?: SysPost) {
 
 /** 提交按钮 */
 function submitForm() {
-  proxy.$refs["postRef"].validate((valid: boolean) => {
+  ;(proxy.$refs["postRef"] as import('element-plus').FormInstance).validate((valid: boolean) => {
     if (valid) {
       if (form.value.postId != undefined) {
         updatePost(form.value).then(() => {

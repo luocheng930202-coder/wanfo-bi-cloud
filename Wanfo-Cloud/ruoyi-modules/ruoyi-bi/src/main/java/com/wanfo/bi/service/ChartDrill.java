@@ -87,10 +87,19 @@ public final class ChartDrill {
             for (Segment s : path) q.addFilter(s.field(), "EQ", s.value());
         }
         String display = drillFields.get(level);
+        var dimensionKeys = new java.util.HashSet<String>();
+        for(var dimension:q.getDimensions()){dimensionKeys.add(dimension.getField());if(dimension.getAlias()!=null)dimensionKeys.add(dimension.getAlias());}
+        var metricKeys = new java.util.HashSet<String>();
+        for(var metric:q.getMetrics())metricKeys.add(metric.getAlias()!=null&&!metric.getAlias().isBlank()?metric.getAlias():(metric.getAgg()==null||metric.getAgg().equalsIgnoreCase("NONE")?metric.getField():metric.getAgg().toLowerCase(java.util.Locale.ROOT)+"_"+metric.getField()));
         q.setDimensions(new ArrayList<>(List.of(new QueryModel.Dimension(display, display))));
         if (q.getOrderBys() != null && !q.getOrderBys().isEmpty()) {
-            var order = q.getOrderBys().get(0);
-            q.setOrderBys(List.of(new QueryModel.OrderBy(display, order.getOrder() == null ? "asc" : order.getOrder())));
+            var mapped=new ArrayList<QueryModel.OrderBy>();
+            for(var order:q.getOrderBys()){
+                String field=order.getField();
+                if(!metricKeys.contains(field)){if(!dimensionKeys.contains(field)&&!drillFields.contains(field))throw new IllegalArgumentException("下钻排序字段已失效");field=display;}
+                mapped.add(new QueryModel.OrderBy(field,order.getOrder()==null?"asc":order.getOrder()));
+            }
+            q.setOrderBys(mapped);
         }
     }
 

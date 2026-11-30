@@ -29,7 +29,7 @@ public class DashboardShareController
         this.shares = shares;
     }
 
-    public record CreateShareRequest(String dataScope, Integer expireDays, String password) { }
+    public record CreateShareRequest(String dataScope, Integer expireDays,Integer expireMinutes, String password) { }
 
     @Operation(summary = "列出看板分享链接")
     @GetMapping("/bi/dashboard/{id}/shares")
@@ -48,7 +48,7 @@ public class DashboardShareController
     public Map<String, Object> create(@PathVariable Long id, @RequestBody CreateShareRequest body)
     {
         return shares.create(id, body == null ? null : body.dataScope(),
-                body == null ? null : body.expireDays(), body == null ? null : body.password());
+                body == null ? null : body.expireDays(),body == null ? null : body.expireMinutes(), body == null ? null : body.password());
     }
 
     @Operation(summary = "停用分享链接")
@@ -59,6 +59,10 @@ public class DashboardShareController
         return shares.revoke(id, shareId);
     }
 
+    @GetMapping("/bi/share/{token}/media/{id}/content") @BiShareAccess
+    public org.springframework.http.ResponseEntity<byte[]> media(@PathVariable String token,@PathVariable String id,@RequestParam Integer revision,@RequestHeader(value="X-BI-Share-Password",required=false) String password)throws Exception{var result=shares.media(token,id,revision,password);return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).header("X-Content-Type-Options","nosniff").contentType(org.springframework.http.MediaType.parseMediaType(result.mime())).body(result.bytes());}
+    @GetMapping("/bi/share/{token}/media/{id}/access") @BiShareAccess
+    public Map<String,Object> mediaAccess(@PathVariable String token,@PathVariable String id,@RequestParam Integer revision,@RequestHeader(value="X-BI-Share-Password",required=false) String password,jakarta.servlet.http.HttpServletResponse response)throws Exception{response.setHeader("Cache-Control","no-store");return shares.mediaAccess(token,id,revision,password);}
     @Operation(summary = "通过分享链接查看已发布看板")
     @GetMapping("/bi/share/{token}/view")
     @BiShareAccess

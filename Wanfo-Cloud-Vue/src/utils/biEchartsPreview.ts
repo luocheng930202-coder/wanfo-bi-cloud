@@ -467,7 +467,7 @@ export function buildChartPreviewOption(params: {
       ...base,
       grid: { left: 30, right: 20, bottom:chartBottom, top:chartTop, containLabel: true },
       xAxis: valueYAxis,
-      yAxis: categoryYAxis,
+      yAxis: {...categoryYAxis,inverse:true},
       series: cartesianSeries
     }
   }

@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 
 /** Idempotent metadata repair after Flyway; invalid legacy formulas stay restricted. */
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="bi.background.enabled",havingValue="true",matchIfMissing=true)
 public class CalculatedTypeRepair implements ApplicationRunner {
     private final BiDatasetTableMapper datasets;
     private final BiDatasetFieldMapper fields;

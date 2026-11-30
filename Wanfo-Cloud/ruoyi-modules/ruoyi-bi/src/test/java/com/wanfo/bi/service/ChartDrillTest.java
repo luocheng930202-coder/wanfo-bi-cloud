@@ -9,6 +9,16 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ChartDrillTest {
+    @Test void metricRankingSurvivesRootAndSchoolDrillWithoutBecomingNameSort(){
+        var q=new QueryModel();q.addDimension("district","district_label");q.addMetric("purchase_yuan","SUM","purchase");q.setOrderBys(List.of(new QueryModel.OrderBy("purchase","desc")));
+        ChartDrill.apply(q,List.of("district","school"),List.of());assertEquals("purchase",q.getOrderBys().get(0).getField());
+        ChartDrill.apply(q,List.of("district","school"),List.of(new ChartDrill.Segment("district","430121")));assertEquals("purchase",q.getOrderBys().get(0).getField());assertEquals("desc",q.getOrderBys().get(0).getOrder());
+    }
+    @Test void dimensionSortRemapsToVisibleLevelWhileMetricTieBreakerIsPreserved(){
+        var q=new QueryModel();q.addDimension("district","地区");q.addMetric("amount","SUM","total");q.setOrderBys(List.of(new QueryModel.OrderBy("地区","asc"),new QueryModel.OrderBy("total","desc")));
+        ChartDrill.apply(q,List.of("district","school"),List.of(new ChartDrill.Segment("district","430121")));
+        assertEquals("school",q.getOrderBys().get(0).getField());assertEquals("total",q.getOrderBys().get(1).getField());
+    }
     @Test
     void applyPathFiltersAndSwitchesDimension() {
         var q = new QueryModel();

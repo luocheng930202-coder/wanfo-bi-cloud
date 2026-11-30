@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import path from 'path'
+import fs from 'node:fs'
 import createVitePlugins from './vite/plugins'
 
 // https://vitejs.dev/config/
@@ -7,6 +8,14 @@ export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd())
   const baseUrl = env.VITE_GATEWAY_API_TARGET || 'http://127.0.0.1:8080'
   const { VITE_APP_ENV } = env
+  // Existing local development retains its private panels; production stays explicit.
+  const localDevRoot=path.resolve(__dirname,'../.local/enterprise/frontend')
+  const developmentRoot=command==='serve' && fs.existsSync(path.join(localDevRoot,'index.ts'))?localDevRoot:undefined
+  const privateRoot=process.env.WANFO_ENTERPRISE_FRONTEND_ROOT || developmentRoot
+  const edition=process.env.WANFO_EDITION || (developmentRoot?'enterprise':'community')
+  if(!['community','enterprise'].includes(edition))throw Error('WANFO_EDITION must be community or enterprise')
+  const enterpriseEntry=edition==='enterprise'?path.resolve(privateRoot || '', 'index.ts'):path.resolve(__dirname,'src/editions/enterprise.ts')
+  if(edition==='enterprise' && (!privateRoot || !fs.existsSync(enterpriseEntry)))throw Error('Enterprise build requires a separate private frontend entry')
   return {
     // 部署生产环境和开发环境下的URL。
     // 默认情况下，vite 会假设你的应用是被部署在一个域名的根路径上
@@ -16,11 +25,13 @@ export default defineConfig(({ mode, command }) => {
     resolve: {
       // https://cn.vitejs.dev/config/#resolve-alias
       alias: {
+        '@wanfo/enterprise':enterpriseEntry,
         // 设置路径
         '~': path.resolve(__dirname, './'),
         // 设置别名
         '@': path.resolve(__dirname, './src')
       },
+      dedupe:['vue','element-plus'],
       // https://cn.vitejs.dev/config/#resolve-extensions
       extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json', '.vue']
     },

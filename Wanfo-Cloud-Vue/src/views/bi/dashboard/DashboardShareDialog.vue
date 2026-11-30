@@ -9,7 +9,9 @@
           <el-option value="publisher" label="创建者数据权限" />
         </el-select>
       </el-form-item>
-      <el-form-item label="有效天数"><el-input-number v-model="form.expireDays" :min="0" :max="365" :precision="0" /> <span class="hint">0 表示永不过期</span></el-form-item>
+      <el-form-item label="有效期单位"><el-radio-group v-model="form.expiryUnit" aria-label="分享有效期单位"><el-radio value="days">天</el-radio><el-radio value="minutes">分钟</el-radio></el-radio-group></el-form-item>
+      <el-form-item v-if="form.expiryUnit==='days'" label="有效天数"><el-input-number v-model="form.expireDays" aria-label="分享有效天数" :min="0" :max="365" :precision="0" /> <span class="hint">0 表示永不过期</span></el-form-item>
+      <el-form-item v-else label="有效分钟"><el-input-number v-model="form.expireMinutes" aria-label="分享有效分钟" :min="1" :max="1440" :precision="0" /> <span class="hint">到期后自动拒绝访问，仍可提前停用</span></el-form-item>
       <el-form-item label="访问密码"><el-input v-model="form.password" type="password" show-password placeholder="可选" maxlength="64" /></el-form-item>
       <el-button type="primary" :loading="creating" @click="create">生成链接</el-button>
     </el-form>
@@ -32,6 +34,7 @@
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
+import {shareExpiry} from '@/utils/shareExpiry'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listDashboardShares, createDashboardShare, revokeDashboardShare, shareLinkUrl, type DashboardShareLink } from '@/api/bi/share'
 import {listShareAccessLogs,type ShareAccessLog} from '@/api/bi/share'
@@ -42,7 +45,7 @@ const emit = defineEmits<{ (e: 'update:visible', v: boolean): void }>()
 const loading = ref(false)
 const creating = ref(false)
 const links = ref<DashboardShareLink[]>([])
-const form = reactive({ dataScope: 'viewer', expireDays: 30, password: '' })
+const form = reactive({ dataScope: 'viewer', expireDays: 30, expiryUnit:'days',expireMinutes:30, password: '' })
 const logs=ref<ShareAccessLog[]>([]),logsVisible=ref(false),logsLoading=ref(false)
 const eventLabels:Record<string,string>={VIEW:'查看',DATA:'组件取数',OPTIONS:'查询候选值',PASSWORD_REJECTED:'密码错误',THROTTLED:'尝试受限',ACCESS_DENIED:'权限拒绝'}
 async function loadLogs(){logsLoading.value=true;try{logs.value=(await listShareAccessLogs(props.dashboardId)).data||[];logsVisible.value=true}finally{logsLoading.value=false}}
@@ -56,11 +59,13 @@ async function load() {
 }
 
 async function create() {
+  let expiry:{expireDays?:number;expireMinutes?:number}
+  try{expiry=shareExpiry(form.expiryUnit,form.expiryUnit==='minutes'?form.expireMinutes:form.expireDays)}catch(error){ElMessage.error(error instanceof Error?error.message:'请核对有效期');return}
   creating.value = true
   try {
     const res = await createDashboardShare(props.dashboardId, {
       dataScope: form.dataScope,
-      expireDays: form.expireDays || undefined,
+      ...expiry,
       password: form.password || undefined
     })
     ElMessage.success('分享链接已创建')

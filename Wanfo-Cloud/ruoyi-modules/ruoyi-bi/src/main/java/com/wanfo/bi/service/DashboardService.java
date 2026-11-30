@@ -45,6 +45,8 @@ public class DashboardService {
     private ResourceCoverService covers;
     @org.springframework.beans.factory.annotation.Autowired
     public void configureCovers(ResourceCoverService covers){this.covers=covers;}
+    private DashboardMediaAssetService mediaAssets;
+    @org.springframework.beans.factory.annotation.Autowired public void configureMediaAssets(DashboardMediaAssetService value){mediaAssets=value;}
     private final BiDashboardMapper mapper;
     private final ChartDefinitionService charts;
     private final ChartQueryService queries;
@@ -108,11 +110,11 @@ public class DashboardService {
     private Panel normalize(Panel p) {
         if(p==null)throw new IllegalArgumentException("看板组件不能为空");
         String type=p.componentType()==null?"chart":p.componentType();
-        if(!Set.of("chart","kpi","scene3d","text","image","border","line","container","clock").contains(type))throw new IllegalArgumentException("不支持的组件类型");
+        if(!Set.of("chart","kpi","scene3d","text","image","border","line","container","clock","video").contains(type))throw new IllegalArgumentException("不支持的组件类型");
         return new Panel(p.key(),p.chartId(),p.title(),p.x(),p.y(),p.w(),p.h(),type,DashboardPresentation.normalize(p.style()),DashboardContent.normalize(type,p.content()),p.locked(),p.chartConfig(),p.groupKey(),p.hidden(),p.parentKey());
     }
     private Definition normalize(Definition d) {
-        if(d==null || !Objects.equals(d.schemaVersion(),1) || d.panels()==null || d.panels().size()>20)throw new IllegalArgumentException("不支持的看板定义版本或组件数量");
+        if(d==null || !Objects.equals(d.schemaVersion(),1) || d.panels()==null || d.panels().size()>100)throw new IllegalArgumentException("不支持的看板定义版本或组件数量");
         DashboardPresentation.carrier(d.kind(),d.layout());
         if(!"screen".equals(d.kind()) && d.panels().stream().anyMatch(p->p!=null && Set.of("border","line","container").contains(String.valueOf(p.componentType()))))throw new IllegalArgumentException("装饰组件仅支持自由大屏");
         var hiddenKeys=new HashSet<String>();var visibility=new HashMap<String,Boolean>();
@@ -135,8 +137,9 @@ public class DashboardService {
     private List<PublishedPanel> validate(Definition d) { return validate(d,true); }
     private List<PublishedPanel> validateDraft(Definition d) { return validate(d,false); }
     private List<PublishedPanel> validate(Definition d, boolean requireBound) {
-        if(d==null || !Objects.equals(d.schemaVersion(),1) || d.name()==null || d.name().isBlank() || d.name().length()>200 || d.panels()==null || d.panels().size()>20)
-            throw new IllegalArgumentException("看板须为 v1 定义，名称不超过 200 字符，最多 20 个图表");
+        if(d==null || !Objects.equals(d.schemaVersion(),1) || d.name()==null || d.name().isBlank() || d.name().length()>200 || d.panels()==null || d.panels().size()>100)
+            throw new IllegalArgumentException("看板须为 v1 定义，名称不超过 200 字符，最多 100 个组件");
+        if(d.panels().size()>20){if(d.panels().stream().filter(p->p.chartId()!=null).count()>24)throw new IllegalArgumentException("超过20个组件时，数据组件最多24个");if(d.panels().stream().filter(p->"scene3d".equals(p.componentType())).count()>4)throw new IllegalArgumentException("超过20个组件时，三维场景最多4个");}
         boolean screen="screen".equals(d.kind());int width=screen?d.scene().width():12,height=screen?d.scene().height():120,min=screen?20:2,maxHeight=screen?height:12;
         var keys=new HashSet<String>();var panels=new ArrayList<PublishedPanel>();
         for(var p:d.panels()) {
@@ -193,20 +196,20 @@ public class DashboardService {
     @Transactional
     public Map<String,Object> create(SaveRequest request) {
         caps.require("bi:dashboard:add");if(request==null)throw new IllegalArgumentException("看板定义不能为空");
-        var d=normalize(request.definition());var panels=validateDraft(d);d=withInteraction(d,panels);var row=new BiDashboardDO();row.setName(d.name().trim());row.setDefinitionJson(document(d));row.setCreateBy(actor());row.setUpdateBy(actor());
+        var d=normalize(request.definition());if(mediaAssets!=null)mediaAssets.validate(d.panels(),null);var panels=validateDraft(d);d=withInteraction(d,panels);var row=new BiDashboardDO();row.setName(d.name().trim());row.setDefinitionJson(document(d));row.setCreateBy(actor());row.setUpdateBy(actor());
         mapper.insert(row);resources.register("dashboard",row.getId());bindings(row.getId(),"draft",panels);remember(row,"create",0);return Map.of("id",row.getId(),"version",0);
     }
     @Transactional
     public Map<String,Object> update(Long id,SaveRequest request) {
         caps.require("bi:dashboard:edit");var before=require(id,"edit");remember(before,"baseline",before.getVersion());if(request==null)throw new IllegalArgumentException("看板定义不能为空");version(request.version());
-        var d=normalize(request.definition());var panels=validateDraft(d);d=withInteraction(d,panels);var row=new BiDashboardDO();row.setId(id);row.setName(d.name().trim());row.setDefinitionJson(document(d));row.setVersion(request.version());row.setUpdateBy(actor());
+        var d=normalize(request.definition());if(mediaAssets!=null)mediaAssets.validate(d.panels(),id);var panels=validateDraft(d);d=withInteraction(d,panels);var row=new BiDashboardDO();row.setId(id);row.setName(d.name().trim());row.setDefinitionJson(document(d));row.setVersion(request.version());row.setUpdateBy(actor());
         updated(mapper.update(row));bindings(id,"draft",panels);remember(row,"save",request.version()+1);return Map.of("id",id,"version",request.version()+1);
     }
     @Transactional
     public Map<String,Object> publish(Long id,Integer expected) {
         caps.require("bi:dashboard:publish");var row=require(id,"publish");remember(row,"baseline",row.getVersion());version(expected);
         if(!Objects.equals(row.getVersion(),expected))throw new BiAccessException(409,"草稿已改变，请重新打开后发布");
-        var d=normalize(read(row.getDefinitionJson(),Definition.class));var panels=validate(d);if(panels.stream().noneMatch(p->!Boolean.TRUE.equals(p.layout().hidden())))throw new IllegalArgumentException("请先加入可见组件再发布");
+        var d=normalize(read(row.getDefinitionJson(),Definition.class));if(mediaAssets!=null)mediaAssets.validate(d.panels(),id);var panels=validate(d);if(panels.stream().noneMatch(p->!Boolean.TRUE.equals(p.layout().hidden())))throw new IllegalArgumentException("请先加入可见组件再发布");
         d=withInteraction(d,panels);
         for(var p:panels){
             if(p.chart()!=null)continue;
@@ -219,6 +222,7 @@ public class DashboardService {
             }
         }
         for(var p:panels)if(p.chart()==null && ((p.layout().componentType().equals("text") && p.layout().content().text().isBlank()) || (p.layout().componentType().equals("image") && p.layout().content().image().isEmpty()) || (p.layout().componentType().equals("clock") && (p.layout().content()==null || p.layout().content().text()==null || p.layout().content().text().isBlank()))))throw new IllegalArgumentException("请完善文本、图片或时钟内容后发布");
+        for(var p:panels){var c=p.layout().content();if(("video".equals(p.layout().componentType())&&(c==null||c.media()==null||c.media().assetId()==null))||("scene3d".equals(p.layout().componentType())&&c!=null&&c.scene3d()!=null&&"model".equals(c.scene3d().mode())&&(c.model()==null||c.model().assetId()==null)))throw new IllegalArgumentException("请先上传视频或GLB模型素材再发布");}
         String snapshot=json.writeValueAsString(new Publication(1,d.name(),panels,d.kind(),d.layout(),d.appearance(),d.interaction(),d.scene()));if(snapshot.length()>1048576)throw new IllegalArgumentException("发布快照超过 1M 字符，请减少组件或筛选条件");
         updated(mapper.publish(id,expected,expected+1,snapshot,actor()));bindings(id,"published",panels);remember(row,"publish",expected+1);return Map.of("id",id,"version",expected+1,"revision",expected+1);
     }

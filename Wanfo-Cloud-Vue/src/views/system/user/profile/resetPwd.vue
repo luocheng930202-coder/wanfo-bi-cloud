@@ -20,7 +20,7 @@
 import { usePasswordRule } from "@/utils/passwordRule"
 import { updateUserPwd } from "@/api/system/user"
 
-const { proxy } = getCurrentInstance()
+const proxy = getCurrentInstance()!.proxy!
 const { infoPwdValidator } = usePasswordRule()
 
 interface UserProfilePwd {
@@ -53,7 +53,7 @@ const rules = {
 
 /** 提交按钮 */
 function submit() {
-  proxy.$refs.pwdRef.validate((valid: boolean) => {
+  ;(proxy.$refs.pwdRef as import('element-plus').FormInstance).validate((valid: boolean) => {
     if (valid) {
       updateUserPwd(user.oldPassword!, user.newPassword!).then(() => {
         proxy.$modal.msgSuccess("修改成功")

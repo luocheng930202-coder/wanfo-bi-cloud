@@ -1,0 +1,24 @@
+<template>
+ <details id="personal-context"><summary>我的知识资料与表达偏好</summary><p>仅本人可见，内容加密保存。知识资料用于专业解释；偏好仅用于语言、语气和格式。每次问答须主动开启使用，相关片段才会发送给已配置模型。不要保存密钥或把业务数值当作长期事实。</p>
+ <el-button :disabled="disabled || pending" @click="load">加载个人资料</el-button><el-alert v-if="error" :title="error" type="warning" :closable="false"/>
+ <ul><li v-for="entry in entries" :key="entry.id">{{entry.content.title}} · v{{entry.version}} · {{entry.active?'有效':'已过期'}} <el-button :disabled="disabled || pending" @click="edit(entry)">查看/编辑</el-button><el-button :disabled="disabled || pending" @click="remove(entry)">遗忘/删除</el-button></li></ul>
+ <label>导入UTF-8纯文本或Markdown（最多20KB/5000字，仅填入编辑框，须确认保存）<input type="file" accept=".txt,.md" :disabled="disabled || pending" @change="importText"/></label><el-form label-position="top" :disabled="disabled || pending"><el-form-item label="类型"><el-select v-model="kind" :disabled="!!id"><el-option value="knowledge" label="知识资料"/><el-option value="memory" label="表达偏好"/></el-select></el-form-item><el-form-item label="标题"><el-input v-model="title" maxlength="100"/></el-form-item><el-form-item v-if="kind==='knowledge'" label="术语别名（可选，以逗号或分号分隔，最多20项）"><el-input v-model="aliases" maxlength="1000" placeholder="例如：GMV；成交总额；商品交易额"/></el-form-item><el-form-item v-if="kind==='memory'" label="偏好类别"><el-select v-model="category"><el-option value="language" label="语言"/><el-option value="tone" label="语气"/><el-option value="format" label="格式"/></el-select></el-form-item><el-form-item label="内容"><el-input v-model="text" type="textarea" :rows="4" :maxlength="kind==='memory'?300:5000" show-word-limit/></el-form-item><el-form-item label="有效截止日（可选，按UTC日期）"><el-input v-model="validUntil" placeholder="YYYY-MM-DD"/></el-form-item><el-checkbox v-model="confirmed">我确认保存此资料或偏好</el-checkbox></el-form>
+ <el-button :disabled="disabled || pending || !confirmed || !title.trim() || !text.trim()" @click="save">保存</el-button><el-button :disabled="disabled || pending" @click="reset">新建/清空编辑</el-button>
+ </details>
+</template>
+<script setup lang="ts">
+import {ref,watch} from 'vue'
+import {ElMessageBox} from 'element-plus'
+import {listPersonalContext,savePersonalContext,deletePersonalContext} from '@/api/bi/aiRun'
+import {unwrapBiData} from '@/api/bi/response'
+defineProps<{disabled:boolean}>();const emit=defineEmits<{ready:[]}>()
+interface Entry {id:string;kind:string;version:number;active:boolean;content:{title:string;text:string;category:string;validUntil?:string;aliases?:string[]}}
+const entries=ref<Entry[]>([]),id=ref(''),version=ref(0),kind=ref('knowledge'),title=ref(''),text=ref(''),category=ref('format'),validUntil=ref(''),aliases=ref(''),confirmed=ref(false),pending=ref(false),error=ref('')
+watch(kind,()=>{if(kind.value==='memory'&&!['language','tone','format'].includes(category.value))category.value='format';confirmed.value=false})
+async function importText(event:Event){const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;try{if(!/\.(txt|md)$/i.test(file.name)||file.size>20000)throw new Error();const content=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());if(content.length>5000)throw new Error();reset();kind.value='knowledge';title.value=file.name.replace(/\.(txt|md)$/i,'').slice(0,100);text.value=content;error.value=''}catch{error.value='请导入20KB、5000字以内的UTF-8 .txt或.md文件。'}finally{input.value=''}}
+function reset(){id.value='';version.value=0;title.value='';text.value='';validUntil.value='';aliases.value='';confirmed.value=false}
+function edit(entry:Entry){id.value=entry.id;version.value=entry.version;kind.value=entry.kind;title.value=entry.content.title;text.value=entry.content.text;category.value=entry.content.category;validUntil.value=entry.content.validUntil||'';aliases.value=(entry.content.aliases||[]).join('；');confirmed.value=false}
+async function load(){pending.value=true;error.value='';try{entries.value=unwrapBiData(await listPersonalContext()) as unknown as Entry[];emit('ready')}catch{error.value='个人资料暂不可用，请核对权限及后端部署。'}finally{pending.value=false}}
+async function save(){pending.value=true;error.value='';try{await savePersonalContext(id.value||undefined,{kind:kind.value,expectedVersion:version.value,confirmed:confirmed.value,content:{title:title.value,text:text.value,category:category.value,validUntil:validUntil.value||null,...(kind.value==='knowledge'&&aliases.value.trim()?{aliases:aliases.value.split(/[,，;；\n]/).map(s=>s.trim()).filter(Boolean)}:{})}});reset();await load()}catch{error.value='保存失败，请检查内容、日期或刷新后重试。'}finally{pending.value=false}}
+async function remove(entry:Entry){try{await ElMessageBox.confirm('将永久清空这条个人资料。引用它的旧回答将不可用。是否继续？','遗忘/删除个人资料')}catch{return}pending.value=true;error.value='';try{await deletePersonalContext(entry.id,entry.version);reset();await load()}catch{error.value='删除失败，请刷新后重试。'}finally{pending.value=false}}
+</script>

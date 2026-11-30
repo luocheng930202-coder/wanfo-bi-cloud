@@ -7,7 +7,12 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.condition.EnabledIf("hasBundledCatalog")
 class GeoMapQueryTest {
+    static boolean hasBundledCatalog() {
+        return GeoCatalog.class.getResource("/bi/geo/regions-index.json") != null;
+    }
+
     final Map<String,String> types=Map.of("province","VARCHAR","city","VARCHAR","county","VARCHAR","amount","DECIMAL");
     ChartDefinitionService.Definition definition(){var q=new QueryModel();q.setDatasetId(1L);q.addDimension("province","region");q.addMetric("amount","SUM","sales");var a=new ChartAdvancedOptions();a.setMapScope("china-provinces");a.setMapFields(new ChartAdvancedOptions.MapFields("province","city","county"));return new ChartDefinitionService.Definition(1,"地图","map",q,null,a);}
     Map<String,Object> input(Object... values){var list=new ArrayList<Map<String,Object>>();for(int i=0;i<values.length;i+=2)list.add(Map.of("field",values[i],"value",values[i+1]));return Map.of("drills",Map.of("chart",list));}

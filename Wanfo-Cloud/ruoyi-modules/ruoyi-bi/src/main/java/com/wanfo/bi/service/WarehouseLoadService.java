@@ -55,6 +55,7 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class WarehouseLoadService
 {
+ @org.springframework.beans.factory.annotation.Value("${bi.background.enabled:true}") private boolean backgroundEnabled=true;
     private static final Logger LOGGER = LoggerFactory.getLogger(WarehouseLoadService.class);
 
     public record LoadRequest(Long sourceDatasourceId, Long targetDatasourceId, String sourceTable,
@@ -124,6 +125,7 @@ public class WarehouseLoadService
     @EventListener(ApplicationReadyEvent.class)
     public void recoverOrphanedRuns()
     {
+        if(!backgroundEnabled)return;
         List<Map<String, Object>> candidates = mapper.staleCandidates();
         if (candidates.isEmpty()) return;
         try (Connection connection = platformDataSource.getConnection())

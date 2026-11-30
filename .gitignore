@@ -39,5 +39,11 @@ RuoYi-Cloud-Vue/
 /deploy/config/*.yml
 !/deploy/config/*.yml.example
 
+# Locally supplied administrative boundaries
+/Wanfo-Cloud/ruoyi-modules/ruoyi-bi/src/main/resources/bi/geo/regions/*.json.gz
+/Wanfo-Cloud/ruoyi-modules/ruoyi-bi/src/main/resources/bi/geo/regions-index.json
+/Wanfo-Cloud/ruoyi-modules/ruoyi-bi/src/main/resources/bi/geo/china-provinces.json
+/doc/业务场景测试/多校区食堂/长沙两级大屏/*边界_内置版本.geojson
+
 **/__pycache__/
 **/*.pyc

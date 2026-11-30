@@ -39,7 +39,7 @@ const useUserStore = defineStore(
         return new Promise<void>((resolve, reject) => {
           login(username, password, code, uuid).then(res => {
             let data = res.data
-            setToken(data.access_token)
+            setToken(data.access_token ?? '')
             this.token = data.access_token
             useLockStore().unlockScreen()
             resolve()
@@ -63,8 +63,8 @@ const useUserStore = defineStore(
             this.id = user.userId || ''
             this.name = user.userName || ''
             this.nickName = user.nickName || ''
-            this.avatar = avatar
-            cache.session.set('pwrChrtype', res.pwdChrtype)
+            this.avatar = avatar ?? defAva
+            cache.session.set('pwrChrtype', res.pwdChrtype ?? '')
             /* 初始密码提示 */
             if(res.isDefaultModifyPwd) {
               ElMessageBox.confirm('您的密码还是初始密码，请修改密码！',  '安全提示', {  confirmButtonText: '确定',  cancelButtonText: '取消',  type: 'warning' }).then(() => {

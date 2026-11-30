@@ -11,6 +11,14 @@ import org.junit.jupiter.api.Test;
 
 class QualityRuleExecutionSupportTest {
     @Test
+    void valueRulesUseAuthorizedBoundedExtractionAndCannotPassPartialFullScan() throws Exception {
+        var datasets=org.mockito.Mockito.mock(DatasetService.class);
+        org.mockito.Mockito.when(datasets.boundedExtract(7L,10_000)).thenReturn(Map.of("rows",List.of(Map.of("amount",1),Map.of("amount",2))));
+        assertEquals(2,QualityTaskService.valueRuleRows(datasets,7L,true,2).size());
+        assertThrows(IllegalArgumentException.class,()->QualityTaskService.valueRuleRows(datasets,7L,true,3));
+        org.mockito.Mockito.verify(datasets,org.mockito.Mockito.never()).preview(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyInt());
+    }
+    @Test
     void rangeCountsOutOfBoundValues() throws Exception {
         Method method = QualityTaskService.class.getDeclaredMethod("evaluateRange", List.class, String.class, Map.class);
         method.setAccessible(true);

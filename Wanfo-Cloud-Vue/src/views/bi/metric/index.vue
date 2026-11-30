@@ -52,6 +52,7 @@
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item v-if="row.resourceActions.includes('publish') && checkPermi(['bi:metric:publish'])" :disabled="busy || row.inUse || (!!row.pendingPublish && row.publishStatus !== 'published')" @click="togglePublish(row)">{{ row.publishStatus === 'published' ? '取消发布' : '提交审批' }}</el-dropdown-item>
+                    <el-dropdown-item v-if="checkPermi(['bi:resource:admin']) && checkPermi(['bi:metric:publish'])" :disabled="busy" @click="openAcceptance(row)">核心指标验收</el-dropdown-item>
                     <el-dropdown-item v-if="row.resourceActions.includes('grant') && checkPermi(['bi:metric:grant'])" :disabled="busy" @click="openGrants(row)">授权</el-dropdown-item>
                     <el-dropdown-item v-if="row.resourceActions.includes('remove') && checkPermi(['bi:metric:remove'])" :disabled="busy || row.publishStatus === 'published' || row.inUse" @click="removeMetric(row)">删除</el-dropdown-item>
                   </el-dropdown-menu>
@@ -282,12 +283,16 @@
         </el-descriptions>
       </template>
     </el-drawer>
+    <MetricAcceptanceDialog v-model:visible="acceptanceDialog.visible" :metric-id="acceptanceDialog.id" />
   </div>
 </template>
 <script setup lang="ts" name="BiMetric">
 import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { checkPermi } from '@/utils/permission'
+import MetricAcceptanceDialog from './MetricAcceptanceDialog.vue'
+const acceptanceDialog=reactive({visible:false,id:0})
+function openAcceptance(row:MetricSummary){Object.assign(acceptanceDialog,{visible:true,id:row.id})}
 import { listDatasets, type DatasetSummary } from '@/api/bi/dataset'
 import {
   listMetrics, listMetricConflicts, getMetric, saveMetric, deleteMetric, previewMetric, savedMetricData, metricUsages,

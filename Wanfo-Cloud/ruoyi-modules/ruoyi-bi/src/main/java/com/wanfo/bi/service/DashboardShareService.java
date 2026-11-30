@@ -68,8 +68,17 @@ public class DashboardShareService
         return shareMapper.listByDashboard(dashboardId).stream().map(this::publicRow).toList();
     }
 
+    static java.util.Date expiry(Integer days,Integer minutes,Instant now) {
+        if(days!=null && minutes!=null)throw new IllegalArgumentException("有效天数和有效分钟不能同时设置");
+        if(days!=null && (days<0 || days>365))throw new IllegalArgumentException("有效天数须为0～365，0表示永不过期");
+        if(minutes!=null && (minutes<1 || minutes>1440))throw new IllegalArgumentException("有效分钟须为1～1440");
+        if(minutes!=null)return java.util.Date.from(now.plus(minutes,ChronoUnit.MINUTES));
+        return days==null || days==0?null:java.util.Date.from(now.plus(days,ChronoUnit.DAYS));
+    }
     @Transactional
-    public Map<String, Object> create(Long dashboardId, String dataScope, Integer expireDays, String password)
+    public Map<String,Object> create(Long dashboardId,String dataScope,Integer expireDays,String password){return create(dashboardId,dataScope,expireDays,null,password);}
+    @Transactional
+    public Map<String, Object> create(Long dashboardId, String dataScope, Integer expireDays,Integer expireMinutes, String password)
     {
         requireManage(dashboardId);
         dashboards.shareView(dashboardId);
@@ -79,10 +88,7 @@ public class DashboardShareService
         row.setToken(newToken());
         row.setDataScope(scope);
         row.setPasswordHash(hashPassword(password));
-        if (expireDays != null && expireDays > 0)
-        {
-            row.setExpireTime(java.util.Date.from(Instant.now().plus(expireDays, ChronoUnit.DAYS)));
-        }
+        row.setExpireTime(expiry(expireDays,expireMinutes,Instant.now()));
         if ("publisher".equals(scope))
         {
             var identity=live.resolve(actors.currentActor());
@@ -108,6 +114,10 @@ public class DashboardShareService
         return Map.of("revoked", true);
     }
 
+    private DashboardMediaAssetService mediaAssets;
+    @org.springframework.beans.factory.annotation.Autowired public void configureMediaAssets(DashboardMediaAssetService value){mediaAssets=value;}
+    public DashboardMediaAssetService.Binary media(String token,String asset,Integer revision,String password)throws Exception{var share=requireActive(token,password);var result=withDataScope(share,()->{var view=dashboards.shareView(share.getDashboardId());if(!java.util.Objects.equals(revision,view.get("revision")))throw new BiAccessException(409,"看板发布版本已变化");mediaAssets.assertPublishedReference(asset,share.getDashboardId());var bytes=mediaAssets.content(asset,share.getDashboardId(),false);mediaAssets.assertPublishedReference(asset,share.getDashboardId());return bytes;});requireActive(token,password);audit(share,"MEDIA");return result;}
+    public Map<String,Object> mediaAccess(String token,String asset,Integer revision,String password)throws Exception{var share=requireActive(token,password);return withDataScope(share,()->{var view=dashboards.shareView(share.getDashboardId());if(!java.util.Objects.equals(revision,view.get("revision")))throw new BiAccessException(409,"看板发布版本已变化");mediaAssets.assertPublishedReference(asset,share.getDashboardId());return mediaAssets.access(asset,share.getDashboardId(),false);});}
     public Map<String, Object> view(String token, String password) throws Exception
     {
         var share = requireActive(token, password);

@@ -1,0 +1,24 @@
+groups:
+  - name: wanfo-ai-operations
+    rules:
+      - alert: WanfoAIIncidentOpen
+        expr: bi_ai_ops_incidents_open > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI运维存在未解除告警，请到站内告警中心查看"
+      - alert: WanfoAIOperationCycleFailed
+        expr: increase(bi_ai_ops_cycle_failures_total[10m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI归档或告警检查失败，请检查数据库和BI状态"
+      - alert: WanfoBIOperationsScrapeDown
+        expr: up{job="wanfo-bi"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "BI监控采集持续不可用"

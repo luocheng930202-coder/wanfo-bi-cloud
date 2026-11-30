@@ -1,0 +1,12 @@
+# Merge into your existing secured Prometheus configuration; do not expose BI publicly.
+scrape_configs:
+  - job_name: wanfo-bi
+    scrape_interval: 30s
+    metrics_path: /actuator/prometheus
+    # Requires your approved monitoring authentication. Supply it through deployment secrets;
+    # unauthenticated access is 401. Do not disable authentication or reuse browser session credentials.
+    static_configs:
+      - targets: ['host.docker.internal:9206']
+rule_files:
+  - /etc/prometheus/rules/ai-operations.rules.yml
+# Configure approved receivers in your existing Alertmanager. No receiver/credentials are included.

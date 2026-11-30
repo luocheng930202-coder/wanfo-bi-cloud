@@ -19,7 +19,7 @@
         <calcite.version>1.42.0</calcite.version>
         <commons-dbcp2.version>2.14.0</commons-dbcp2.version>
         <!-- 必须锁定 8.4.0：9.x 与 MySQL 5.7 的 mysql_native_password 不兼容 -->
-        <mysql-connector.version>8.4.0</mysql-connector.version>
+        <mysql-connector.version>${wanfo.bi.jdbc.version}</mysql-connector.version>
     </properties>
 
     <dependencies>
@@ -135,8 +135,8 @@
             <version>${commons-dbcp2.version}</version>
         </dependency>
         <dependency>
-            <groupId>com.mysql</groupId>
-            <artifactId>mysql-connector-j</artifactId>
+            <groupId>${wanfo.jdbc.group}</groupId>
+            <artifactId>${wanfo.jdbc.artifact}</artifactId>
             <version>${mysql-connector.version}</version>
         </dependency>
 
@@ -178,6 +178,15 @@
     <build>
         <finalName>${project.artifactId}</finalName>
         <plugins>
+            <!-- Thin public library for separately built extensions; executable artifact stays unchanged. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.1</version>
+                <executions><execution><id>community-library</id><phase>package</phase><goals><goal>jar</goal></goals>
+                    <configuration><classifier>library</classifier></configuration>
+                </execution></executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -202,5 +211,23 @@
         </plugins>
     </build>
 
+    <profiles>
+        <profile>
+            <id>without-bundled-geodata</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <configuration>
+                            <!-- Apply to both the executable and the library embedded by extensions. -->
+                            <excludes><exclude>bi/geo/**</exclude></excludes>
+                            <forceCreation>true</forceCreation>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
 

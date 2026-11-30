@@ -16,7 +16,7 @@
                   v-for="dict in sys_normal_disable"
                   :key="dict.value"
                   :label="dict.label"
-                  :value="dict.value"
+                  :value="dict.value ?? ''"
                />
             </el-select>
          </el-form-item>
@@ -32,7 +32,7 @@
                type="primary"
                plain
                icon="Plus"
-               @click="handleAdd"
+               @click="handleAdd()"
                v-hasPermi="['system:menu:add']"
             >新增</el-button>
          </el-col>
@@ -109,7 +109,7 @@
                      <el-tree-select
                         v-model="form.parentId"
                         :data="menuOptions"
-                        :props="{ value: 'menuId', label: 'menuName', children: 'children' }"
+                        :props="{ label: 'menuName', children: 'children' }"
                         value-key="menuId"
                         placeholder="选择上级菜单"
                         check-strictly
@@ -269,7 +269,7 @@
                         <el-radio
                            v-for="dict in sys_show_hide"
                            :key="dict.value"
-                           :value="dict.value"
+                           :value="dict.value ?? ''"
                         >{{ dict.label }}</el-radio>
                      </el-radio-group>
                   </el-form-item>
@@ -288,7 +288,7 @@
                         <el-radio
                            v-for="dict in sys_normal_disable"
                            :key="dict.value"
-                           :value="dict.value"
+                           :value="dict.value ?? ''"
                         >{{ dict.label }}</el-radio>
                      </el-radio-group>
                   </el-form-item>
@@ -311,7 +311,7 @@ import SvgIcon from "@/components/SvgIcon/index.vue"
 import IconSelect from "@/components/IconSelect/index.vue"
 import type { SysMenu, MenuQueryParams } from '@/types/api/system/menu'
 
-const { proxy } = getCurrentInstance()
+const proxy = getCurrentInstance()!.proxy!
 const { sys_show_hide, sys_normal_disable } = useDict("sys_show_hide", "sys_normal_disable")
 
 const menuList = ref<any[]>([])
@@ -344,7 +344,7 @@ const { queryParams, form, rules } = toRefs(data)
 function getList() {
   loading.value = true
   listMenu(queryParams.value).then(response => {
-    menuList.value = proxy.handleTree(response.data, "menuId")
+    menuList.value = proxy.handleTree(response.data ?? [], "menuId")
     recordOriginalOrders(menuList.value)
     loading.value = false
   })
@@ -354,8 +354,8 @@ function getList() {
 function getTreeselect() {
   menuOptions.value = []
   listMenu().then(response => {
-    const menu = { menuId: 0, menuName: "主类目", children: [] }
-    menu.children = proxy.handleTree(response.data, "menuId")
+    const menu: SysMenu = { menuId: 0, menuName: "主类目", children: [] }
+    menu.children = proxy.handleTree(response.data ?? [], "menuId")
     menuOptions.value.push(menu)
   })
 }
@@ -431,6 +431,7 @@ async function handleUpdate(row: SysMenu) {
   reset()
   await getTreeselect()
   getMenu(row.menuId!).then(response => {
+    if (!response.data) throw new Error('未返回详情数据')
     form.value = response.data!
     open.value = true
     title.value = "修改菜单"
@@ -439,7 +440,7 @@ async function handleUpdate(row: SysMenu) {
 
 /** 提交按钮 */
 function submitForm() {
-  proxy.$refs["menuRef"].validate((valid: boolean) => {
+  ;(proxy.$refs["menuRef"] as import('element-plus').FormInstance).validate((valid: boolean) => {
     if (valid) {
       if (form.value.menuId != undefined) {
         updateMenu(form.value).then(() => {
@@ -461,7 +462,7 @@ function submitForm() {
 /** 递归记录原始排序 */
 function recordOriginalOrders(list: SysMenu[]) {
   list.forEach(item => {
-    originalOrders.value[item.menuId] = item.orderNum
+    if (item.menuId != null) originalOrders.value[item.menuId] = item.orderNum ?? 0
     if (item.children && item.children.length) {
       recordOriginalOrders(item.children)
     }

@@ -6,6 +6,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 @Configuration
 @EnableScheduling
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="bi.background.enabled",havingValue="true",matchIfMissing=true)
 public class BiMaintenanceConfiguration {
  private final AssetStagingService staging;
  private final ChartTemplateLeaseService leases;

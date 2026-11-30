@@ -12,6 +12,7 @@ public final class ShareAnonymousPaths {
         return path.matches("^/bi/share/[^/]+/view$")
                 || path.matches("^/bi/share/[^/]+/panels/[^/]+/data$")
                 || path.matches("^/bi/share/[^/]+/controls/[^/]+/options$")
+                || path.matches("^/bi/share/[^/]+/media/[0-9a-fA-F-]{36}/(?:content|access)$")
                 || path.matches("^/bi/geo/[^/]+$");
     }
 }

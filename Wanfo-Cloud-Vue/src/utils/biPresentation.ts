@@ -1,5 +1,15 @@
 import type { DashboardAppearance, DashboardDefinition, NumberFormat, PanelStyle, MetricStyle, Decoration, ContainerStyle, Panel } from '@/api/bi/dashboard'
 
+export const DASHBOARD_PANEL_LIMIT=100
+export const DASHBOARD_DATA_LIMIT=24
+export const DASHBOARD_SCENE_LIMIT=4
+export function validateDashboardBudget(panels:Panel[]){
+ if(panels.filter(p=>p.componentType==='video').length>2||panels.filter(p=>p.componentType==='scene3d'&&p.content?.scene3d?.mode==='model').length>4)throw new Error('单屏最多2个视频及4个GLB模型')
+ if(panels.length>DASHBOARD_PANEL_LIMIT)throw new Error('单屏最多100个组件')
+ // Existing v1 documents of up to20 panels remain readable.
+ if(panels.length>20){if(panels.filter(p=>!!p.chartId).length>DASHBOARD_DATA_LIMIT)throw new Error('超过20个组件时，数据组件最多24个');if(panels.filter(p=>p.componentType==='scene3d').length>DASHBOARD_SCENE_LIMIT)throw new Error('超过20个组件时，三维场景最多4个')}
+}
+
 export function defaultAppearance(theme: 'light' | 'dark' = 'light'): DashboardAppearance {
   const dark = theme === 'dark'
   return { theme, background: dark ? '#111827' : '#F2F5F9', cardBackground: dark ? '#1F2937' : '#FFFFFF',
@@ -13,7 +23,7 @@ export function normalizeDashboard(d: DashboardDefinition): DashboardDefinition 
   }
   if(d.kind==='screen' && (!Number.isInteger(d.scene?.width) || !Number.isInteger(d.scene?.height) || d.scene!.width<320 || d.scene!.width>8192 || d.scene!.height<240 || d.scene!.height>8192 || !['contain','width','none'].includes(d.scene!.fit)))throw new Error('大屏尺寸或适配方式无效')
   for(const p of d.panels)if(p.componentType==='border' || p.componentType==='line'){if(d.kind!=='screen' || p.content?.text!=null || p.content?.image!=null)throw new Error('装饰组件仅支持大屏且不能携带文本或图片');normalizeDecoration(p.content?.decoration)}
-  for(const p of d.panels)if(p.componentType==='scene3d' && (!p.content?.scene3d || !['map','building','chart'].includes(p.content.scene3d.mode) || p.content.text!=null || p.content.image!=null))throw new Error('3D 场景类型无效')
+  for(const p of d.panels)if(p.componentType==='scene3d' && (!p.content?.scene3d || !['map','building','chart','model'].includes(p.content.scene3d.mode) || p.content.text!=null || p.content.image!=null))throw new Error('3D 场景类型无效')
   if(d.appearance?.glowIntensity!=null && (!Number.isInteger(d.appearance.glowIntensity) || d.appearance.glowIntensity<0 || d.appearance.glowIntensity>100))throw new Error('光效强度须为0至100的整数')
   validateContainerLayout(d.panels,d.kind)
   const hidden=new Set(d.panels.filter(p=>p.hidden).map(p=>p.key)),visibility=new Map<string,boolean>()
@@ -24,8 +34,9 @@ export function normalizeDashboard(d: DashboardDefinition): DashboardDefinition 
   if([...groups.values()].some(n=>n<2))throw new Error('组合须至少包含两个组件')
   const seconds=d.scene?.refreshSeconds ?? 0
   if(d.kind==='screen' && (!Number.isInteger(seconds) || (seconds!==0 && (seconds<10 || seconds>3600))))throw new Error('刷新间隔须为0或10至3600秒')
-  if (d.panels.some(p => p.componentType && !['chart','kpi','scene3d','text','image','border','line','container','clock'].includes(p.componentType))) throw new Error('存在不支持的看板组件')
+  if (d.panels.some(p => p.componentType && !['chart','kpi','scene3d','text','image','border','line','container','clock','video'].includes(p.componentType))) throw new Error('存在不支持的看板组件')
   for(const p of d.panels)if(p.componentType==='clock'){const f=p.content?.text || 'HH:mm:ss';if(!['HH:mm:ss','HH:mm','YYYY-MM-DD','YYYY-MM-DD HH:mm','YYYY-MM-DD HH:mm:ss'].includes(f) || p.content?.image!=null || p.content?.decoration!=null)throw new Error('时钟格式或内容无效')}
+  validateDashboardBudget(d.panels)
   return { ...d, interaction: {controls: [], links: [], ...d.interaction}, kind: d.kind || 'dashboard', layout: d.kind==='screen'?'absolute':'grid', scene:d.kind==='screen'?{...d.scene!}:undefined, appearance: { ...defaultAppearance(d.appearance?.theme), ...d.appearance },
     panels: d.panels.map(p => ({ ...p, componentType: p.componentType || 'chart', locked: p.locked ?? false, hidden:p.hidden ?? false, style: { showTitle: true, titleAlign: 'left', ...p.style } })) }
 }

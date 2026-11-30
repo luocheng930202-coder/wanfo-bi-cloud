@@ -2,6 +2,7 @@ package com.wanfo.bi.query;
 
 import com.wanfo.bi.datasource.BiDatasource;
 import com.wanfo.bi.datasource.DataSourceProvider;
+import com.wanfo.bi.datasource.JdbcConnectionSettings;
 import org.apache.calcite.adapter.jdbc.JdbcSchema;
 import org.apache.calcite.jdbc.CalciteConnection;
 import org.apache.calcite.schema.SchemaPlus;
@@ -105,9 +106,10 @@ public class CalciteQueryEngine
             });
             return;
         }
-        if (ds.getDriverClass() != null && !ds.getDriverClass().isBlank())
+        String driver = JdbcConnectionSettings.driver(ds);
+        if (driver != null && !driver.isBlank())
         {
-            Class.forName(ds.getDriverClass());
+            Class.forName(driver);
         }
 
         // 连接池按 schema 缓存复用，避免每次查询都重建连接。
@@ -136,8 +138,8 @@ public class CalciteQueryEngine
     private BasicDataSource buildPool(BiDatasource ds)
     {
         BasicDataSource pool = new BasicDataSource();
-        pool.setDriverClassName(ds.getDriverClass());
-        pool.setUrl(ds.getJdbcUrl());
+        pool.setDriverClassName(JdbcConnectionSettings.driver(ds));
+        pool.setUrl(JdbcConnectionSettings.url(ds));
         pool.setUsername(ds.getUsername());
         pool.setPassword(ds.getPassword());
         var options=com.wanfo.bi.datasource.JdbcConnectionSettings.properties(ds);
@@ -358,9 +360,10 @@ public class CalciteQueryEngine
         {
             throw new IllegalStateException("数据源不存在或未启用: " + schemaName);
         }
-        if (ds.getDriverClass() != null && !ds.getDriverClass().isBlank())
+        String driver = JdbcConnectionSettings.driver(ds);
+        if (driver != null && !driver.isBlank())
         {
-            Class.forName(ds.getDriverClass());
+            Class.forName(driver);
         }
         return com.wanfo.bi.datasource.JdbcConnectionSettings.open(ds);
     }

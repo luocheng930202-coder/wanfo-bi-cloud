@@ -20,6 +20,15 @@ $env:WANFO_SYSTEM_URL = "http://127.0.0.1:$SystemPort"
 $env:WANFO_AUTH_URL = "http://127.0.0.1:$AuthPort"
 $env:WANFO_BI_URL = "http://127.0.0.1:$BiPort"
 $configDir = (Resolve-Path -LiteralPath (Join-Path $root '.local/config')).Path.Replace('\','/')
+$standardEdition = Test-Path -LiteralPath (Join-Path $root 'STANDARD-EDITION.json')
+$imports = "optional:file:$configDir/application-dev.yml"
+if ($standardEdition) {
+  if ([string]::IsNullOrWhiteSpace($env:BI_CREDENTIAL_KEY)) {
+    throw 'BI_CREDENTIAL_KEY is missing. For a fresh standard package run init-local.ps1. For a restored database load its original BI encryption key; generating a different key prevents existing credentials from being decrypted.'
+  }
+  if (!(Test-Path -LiteralPath "$configDir/application-mariadb-jdbc.yml")) { throw 'Missing MariaDB JDBC configuration; see the installation instructions.' }
+  $imports += ",file:$configDir/application-mariadb-jdbc.yml"
+}
 foreach ($config in @('application-dev.yml','ruoyi-gateway-dev.yml')) {
   if (-not (Test-Path -LiteralPath "$configDir/$config")) { throw "Missing local config: $config" }
 }
@@ -48,7 +57,9 @@ foreach ($service in $services) {
   $jar = Join-Path $root "Wanfo-Cloud/$($service.Jar)"
   $locations = "optional:file:$configDir/"
   if ($service.Name -eq 'gateway') { $locations += ",optional:file:$configDir/ruoyi-gateway-dev.yml" }
-  $arguments = @('-Xmx384m','-jar',('"' + $jar + '"'),"--server.port=$($service.Port)","--spring.config.import=optional:file:$configDir/application-dev.yml","--spring.config.additional-location=$locations")
+  # Start-Process joins these arguments into a Windows command line; quote each path-bearing value.
+  $arguments = @('-Xmx384m','-jar',('"' + $jar + '"'),"--server.port=$($service.Port)",
+                 ('"--spring.config.import=' + $imports + '"'),('"--spring.config.additional-location=' + $locations + '"'))
   if ($tracingEnabled) {
     $arguments = @('-javaagent:' + ('"' + $agentPath + '"')) + $arguments
     $env:OTEL_SERVICE_NAME = "ruoyi-$($service.Name)"

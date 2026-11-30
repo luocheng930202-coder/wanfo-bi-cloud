@@ -179,7 +179,15 @@ export function chartConfigurationIssues(definition:import('@/api/bi/chart').Cha
     for(const field of [...rows,...columns]){exists(field,'pivot');if(used.has(field))add('duplicate','pivot','透视表行列维度不能重复');used.add(field)}
   }
   const visit=(node:import('@/api/bi/chart').FilterNode,path:string):void=>{
-    if('children' in node){if(!node.children.length)add('filter',path,'筛选分组不能为空');node.children.forEach((child,i)=>visit(child,`${path}.${i}`));return}
+    if(!node || typeof node!=='object'){add('filter',path,'筛选条件格式无效');return}
+    // Persisted condition DTOs include logic:null and children:null. Presence of
+    // "children" alone therefore does not distinguish a group from a leaf.
+    if('logic' in node && node.logic!=null){
+      if(!['AND','OR'].includes(node.logic) || !Array.isArray(node.children)){add('filter',path,'筛选分组格式无效');return}
+      if(!node.children.length)add('filter',path,'筛选分组不能为空')
+      node.children.forEach((child,i)=>visit(child,`${path}.${i}`));return
+    }
+    if(!('field' in node) || !('op' in node)){add('filter',path,'筛选条件格式无效');return}
     exists(node.field,path)
     if(!['IS_NULL','IS_NOT_NULL'].includes(node.op) && (node.value==null || node.value==='' || Array.isArray(node.value) && !node.value.length))add('filter',path,'请填写筛选值，或移除此筛选条件')
   }

@@ -17,6 +17,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <java.version>17</java.version>
+        <wanfo.jdbc.group>com.mysql</wanfo.jdbc.group>
+        <wanfo.jdbc.artifact>mysql-connector-j</wanfo.jdbc.artifact>
+        <wanfo.bi.jdbc.version>8.4.0</wanfo.bi.jdbc.version>
         <spring-boot.version>4.1.0</spring-boot.version>
         <spring-cloud.version>2025.1.2</spring-cloud.version>
         <spring-cloud-alibaba.version>2025.1.0.0</spring-cloud-alibaba.version>
@@ -37,6 +40,26 @@
         <springdoc.version>3.1.0</springdoc.version>
         <transmittable-thread-local.version>2.14.5</transmittable-thread-local.version>
     </properties>
+
+    <profiles>
+        <profile>
+            <id>mariadb-delivery</id>
+            <properties>
+                <wanfo.jdbc.group>org.mariadb.jdbc</wanfo.jdbc.group>
+                <wanfo.jdbc.artifact>mariadb-java-client</wanfo.jdbc.artifact>
+                <wanfo.bi.jdbc.version>3.5.8</wanfo.bi.jdbc.version>
+            </properties>
+            <dependencyManagement>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.mariadb.jdbc</groupId>
+                        <artifactId>mariadb-java-client</artifactId>
+                        <version>${wanfo.bi.jdbc.version}</version>
+                    </dependency>
+                </dependencies>
+            </dependencyManagement>
+        </profile>
+    </profiles>
 
     <!-- 依赖声明 -->
     <dependencyManagement>

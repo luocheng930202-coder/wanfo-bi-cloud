@@ -1,0 +1,424 @@
+{
+  "format": "datacenter-screen-template",
+  "version": 1,
+  "name": "长沙市校园食堂运营驾驶舱·全流程测试",
+  "panels": [
+    {
+      "key": "brand",
+      "title": "平台图形标识",
+      "componentType": "image",
+      "x": 24,
+      "y": 20,
+      "w": 44,
+      "h": 52,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": false,
+        "titleAlign": "left",
+        "transparent": true
+      },
+      "content": {
+        "image": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBmaWxsPSIjMzFEREU4IiBkPSJNMCA1NC44NTdoMzYuNTcxVjEyOEgwVjU0Ljg1N3pNOTEuNDI5IDI3LjQzSDEyOFYxMjhIOTEuNDI5VjI3LjQyOXpNNDUuNzE0IDBoMzYuNTcydjEyOEg0NS43MTRWMHoiLz48L3N2Zz4="
+      }
+    },
+    {
+      "key": "scope",
+      "title": "当前范围：长沙市 / 全部9区县",
+      "componentType": "text",
+      "x": 82,
+      "y": 28,
+      "w": 410,
+      "h": 42,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": false,
+        "titleAlign": "left",
+        "fontSize": 19,
+        "textColor": "#9FCAD8",
+        "transparent": true
+      },
+      "content": {
+        "text": "当前范围：长沙市 / 全部9区县"
+      }
+    },
+    {
+      "key": "heading",
+      "title": "长沙市校园食堂运营驾驶舱",
+      "componentType": "text",
+      "x": 480,
+      "y": 10,
+      "w": 960,
+      "h": 60,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": false,
+        "titleAlign": "center",
+        "fontSize": 36,
+        "textColor": "#ECFBFF",
+        "transparent": true
+      },
+      "content": {
+        "text": "长沙市校园食堂运营驾驶舱"
+      }
+    },
+    {
+      "key": "subtitle",
+      "title": "市级总览 · 全部学校与交易均为合成",
+      "componentType": "text",
+      "x": 590,
+      "y": 70,
+      "w": 740,
+      "h": 26,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": false,
+        "titleAlign": "center",
+        "fontSize": 16,
+        "textColor": "#6DB9C7",
+        "transparent": true
+      },
+      "content": {
+        "text": "市级总览 · 全部学校与交易均为合成"
+      }
+    },
+    {
+      "key": "period",
+      "title": "统计期间 2026.11.01—11.22",
+      "componentType": "text",
+      "x": 1510,
+      "y": 26,
+      "w": 386,
+      "h": 36,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": false,
+        "titleAlign": "right",
+        "fontSize": 18,
+        "textColor": "#CCF6FF",
+        "transparent": true
+      },
+      "content": {
+        "text": "统计期间 2026.11.01—11.22"
+      }
+    },
+    {
+      "key": "purchase",
+      "title": "采购金额",
+      "componentType": "kpi",
+      "x": 24,
+      "y": 114,
+      "w": 300,
+      "h": 126,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left",
+        "fontSize": 40,
+        "textColor": "#E2F8FF",
+        "numberFormat": {
+          "mode": "number",
+          "scale": "wan",
+          "decimals": 2,
+          "grouping": true,
+          "fixed": true,
+          "prefix": "",
+          "suffix": "元",
+          "nullText": "—"
+        }
+      },
+      "chartType": "table"
+    },
+    {
+      "key": "inventory",
+      "title": "期末库存 · 11月22日",
+      "componentType": "kpi",
+      "x": 338,
+      "y": 114,
+      "w": 300,
+      "h": 126,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left",
+        "fontSize": 40,
+        "textColor": "#E2F8FF",
+        "numberFormat": {
+          "mode": "number",
+          "scale": "wan",
+          "decimals": 2,
+          "grouping": true,
+          "fixed": true,
+          "prefix": "",
+          "suffix": "元",
+          "nullText": "—"
+        }
+      },
+      "chartType": "table"
+    },
+    {
+      "key": "meals",
+      "title": "供餐人次",
+      "componentType": "kpi",
+      "x": 652,
+      "y": 114,
+      "w": 300,
+      "h": 126,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left",
+        "fontSize": 40,
+        "textColor": "#E2F8FF",
+        "numberFormat": {
+          "mode": "number",
+          "scale": "wan",
+          "decimals": 2,
+          "grouping": true,
+          "fixed": true,
+          "prefix": "",
+          "suffix": "人次",
+          "nullText": "—"
+        }
+      },
+      "chartType": "table"
+    },
+    {
+      "key": "cost",
+      "title": "单餐食材成本",
+      "componentType": "kpi",
+      "x": 966,
+      "y": 114,
+      "w": 300,
+      "h": 126,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left",
+        "fontSize": 40,
+        "textColor": "#E2F8FF",
+        "numberFormat": {
+          "mode": "number",
+          "scale": "none",
+          "decimals": 2,
+          "grouping": true,
+          "fixed": true,
+          "prefix": "",
+          "suffix": "元",
+          "nullText": "—"
+        }
+      },
+      "chartType": "table"
+    },
+    {
+      "key": "acceptance",
+      "title": "金额验收合格率",
+      "componentType": "kpi",
+      "x": 1280,
+      "y": 114,
+      "w": 300,
+      "h": 126,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left",
+        "fontSize": 40,
+        "textColor": "#39E5CA",
+        "numberFormat": {
+          "mode": "percent",
+          "scale": "none",
+          "decimals": 2,
+          "grouping": true,
+          "fixed": true,
+          "prefix": "",
+          "suffix": "",
+          "nullText": "—"
+        }
+      },
+      "chartType": "table"
+    },
+    {
+      "key": "schools",
+      "title": "覆盖测试学校",
+      "componentType": "kpi",
+      "x": 1594,
+      "y": 114,
+      "w": 300,
+      "h": 126,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left",
+        "fontSize": 40,
+        "textColor": "#E2F8FF",
+        "numberFormat": {
+          "mode": "number",
+          "scale": "none",
+          "decimals": 0,
+          "grouping": true,
+          "fixed": true,
+          "prefix": "",
+          "suffix": "所",
+          "nullText": "—"
+        }
+      },
+      "chartType": "table"
+    },
+    {
+      "key": "purchase_rank",
+      "title": "区县采购金额 · 区县→学校",
+      "componentType": "chart",
+      "x": 24,
+      "y": 264,
+      "w": 474,
+      "h": 410,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left"
+      },
+      "chartType": "hbar"
+    },
+    {
+      "key": "school_cost",
+      "title": "学校单餐成本 · 前5项（元）",
+      "componentType": "chart",
+      "x": 24,
+      "y": 690,
+      "w": 474,
+      "h": 302,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left"
+      },
+      "chartType": "hbar"
+    },
+    {
+      "key": "main_map",
+      "title": "长沙市区县采购分布 · 三维地图",
+      "componentType": "scene3d",
+      "x": 514,
+      "y": 264,
+      "w": 892,
+      "h": 490,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left"
+      },
+      "content": {
+        "scene3d": {
+          "schemaVersion": 1,
+          "mode": "map",
+          "cameraPreset": "orbit",
+          "fallbackMode": "poster",
+          "rotateEnabled": true,
+          "zoomEnabled": true
+        }
+      }
+    },
+    {
+      "key": "category",
+      "title": "食材采购结构 · 合成6品类",
+      "componentType": "chart",
+      "x": 514,
+      "y": 770,
+      "w": 892,
+      "h": 222,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left"
+      },
+      "chartType": "ring"
+    },
+    {
+      "key": "trend",
+      "title": "采购与领用趋势 · 近12月（末月未完整）",
+      "componentType": "chart",
+      "x": 1422,
+      "y": 264,
+      "w": 474,
+      "h": 360,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left"
+      },
+      "chartType": "line"
+    },
+    {
+      "key": "extra",
+      "title": "数据质量异常 · 合成测试记录",
+      "componentType": "chart",
+      "x": 1422,
+      "y": 640,
+      "w": 474,
+      "h": 352,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": true,
+        "titleAlign": "left"
+      },
+      "chartType": "table"
+    },
+    {
+      "key": "footer",
+      "title": "合成测试数据  ·  金额与人次已按独立预期核对  ·  库存为时点余额  ·  图表返回上限不代表全部业务数据",
+      "componentType": "text",
+      "x": 24,
+      "y": 1010,
+      "w": 1872,
+      "h": 42,
+      "locked": false,
+      "hidden": false,
+      "style": {
+        "showTitle": false,
+        "titleAlign": "center",
+        "fontSize": 15,
+        "textColor": "#81B6C7",
+        "transparent": true
+      },
+      "content": {
+        "text": "合成测试数据  ·  金额与人次已按独立预期核对  ·  库存为时点余额  ·  图表返回上限不代表全部业务数据"
+      }
+    }
+  ],
+  "scene": {
+    "width": 1920,
+    "height": 1080,
+    "fit": "contain",
+    "refreshSeconds": 0
+  },
+  "appearance": {
+    "theme": "dark",
+    "background": "#061522",
+    "cardBackground": "#0A2635",
+    "textColor": "#E0F7FF",
+    "borderColor": "#176378",
+    "palette": "ocean",
+    "titleSize": 18,
+    "radius": 6,
+    "decimals": 2,
+    "grouping": true,
+    "visualPreset": "hologram-ice-v1",
+    "glowIntensity": 45
+  }
+}

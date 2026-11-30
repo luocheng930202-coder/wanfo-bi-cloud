@@ -2,14 +2,14 @@
   <div v-if="!item.hidden">
     <template v-if="hasOneShowingChild(item.children, item) && (!onlyOneChild.children || onlyOneChild.noShowingChildren) && !item.alwaysShow">
       <app-link v-if="onlyOneChild.meta" :to="resolvePath(onlyOneChild.path, onlyOneChild.query)">
-        <el-menu-item :index="resolvePath(onlyOneChild.path)" :class="{ 'submenu-title-noDropdown': !isNest }">
+        <el-menu-item :index="resolvePath(onlyOneChild.path).toString()" :class="{ 'submenu-title-noDropdown': !isNest }">
           <app-icon :icon-class="onlyOneChild.meta.icon || (item.meta && item.meta.icon)" class="nav-icon" />
           <template #title><span class="menu-title" :title="hasTitle(onlyOneChild.meta.title)">{{ onlyOneChild.meta.title }}</span></template>
         </el-menu-item>
       </app-link>
     </template>
 
-    <el-sub-menu v-else ref="subMenu" :index="resolvePath(item.path)" teleported>
+    <el-sub-menu v-else ref="subMenu" :index="resolvePath(item.path).toString()" teleported>
       <template v-if="item.meta" #title>
         <app-icon :icon-class="item.meta && item.meta.icon" class="nav-icon" />
         <span class="menu-title" :title="hasTitle(item.meta.title)">{{ item.meta.title }}</span>
@@ -20,7 +20,7 @@
         :key="child.path + index"
         :is-nest="true"
         :item="child"
-        :base-path="resolvePath(child.path)"
+        :base-path="resolvePath(child.path).toString()"
         class="nest-menu"
       />
     </el-sub-menu>
@@ -48,7 +48,8 @@ const props = defineProps({
   }
 })
 
-const onlyOneChild = ref({})
+interface MenuChild {path:string; query?:string; children?:MenuChild[]; noShowingChildren?:boolean; meta?:{icon?:string;title:string}}
+const onlyOneChild = ref<MenuChild>({path:''})
 
 function hasOneShowingChild(children: any[] = [], parent: any) {
   if (!children) {

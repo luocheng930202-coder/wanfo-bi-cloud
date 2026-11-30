@@ -12,6 +12,15 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class GeoMetadataAccessTest {
+    @Test void deploymentWithoutBoundariesReturnsEmptyMetadataAndRejectsGeometryRequests() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(GeoService.class.getResource("/bi/geo/regions-index.json") == null);
+        var service = new GeoService(new ObjectMapper());
+        assertTrue(service.regions().regions().isEmpty());
+        assertTrue(service.listScopes().isEmpty());
+        var error = assertThrows(IllegalArgumentException.class, () -> service.load("china-provinces"));
+        assertEquals("当前部署未安装行政区边界数据", error.getMessage());
+    }
+
     HandlerMethod metadata() throws Exception{return new HandlerMethod(new GeoController(new GeoService(new ObjectMapper())),"regions");}
     @Test void fixedPublicBoundariesRemainAvailableToVerifiedDashboardViewersWithoutChartManagement() throws Exception {
         var actors=mock(CurrentActorProvider.class);var capabilities=mock(CapabilityProvider.class);

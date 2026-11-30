@@ -8,6 +8,7 @@ import com.wanfo.bi.mapper.BiChartTemplateLeaseMapper;
 import com.wanfo.bi.security.*;
 @Service
 public class ChartTemplateLeaseService {
+ @org.springframework.beans.factory.annotation.Value("${bi.background.enabled:true}") private boolean backgroundEnabled=true;
  public record Release(List<Long> chartIds) { }
  private final BiChartTemplateLeaseMapper mapper;
  private final BiChartMapper charts;
@@ -16,7 +17,7 @@ public class ChartTemplateLeaseService {
  public ChartTemplateLeaseService(BiChartTemplateLeaseMapper mapper,BiChartMapper charts,CapabilityProvider caps,CurrentActorProvider actors){
   this.mapper=mapper;this.charts=charts;this.caps=caps;this.actors=actors;
  }
- @PostConstruct void purgeExpired(){purge();}
+ @PostConstruct void purgeExpired(){if(!backgroundEnabled)return;purge();}
  private void requireManage(){
   if(caps.has("bi:dashboard:add") || caps.has("bi:dashboard:edit") || caps.has("bi:chart:add"))return;
   caps.require("bi:dashboard:edit");

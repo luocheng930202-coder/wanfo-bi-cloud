@@ -331,7 +331,7 @@ public class BackupDrillService {
                 "declaredRtoMinutes", declaredRtoMinutes,
                 "backupDir", backupDir.toAbsolutePath().toString(),
                 "script", "scripts/backup-metadata.ps1",
-                "runbook", "docs/BACKUP-RESTORE-DRILL.md"));
+                "runbook", "docs/备份与恢复演练 Runbook（S3-06 - OPS-010）.md"));
         targets.put("auditArchive", Map.of("count", archiveCount == null ? 0 : archiveCount, "retention", retention == null ? Map.of() : retention));
         targets.put("redis", Map.of("note", "协调状态可重建；演练时记录是否需 flush/rebuild"));
         targets.put("warehouse", Map.of("note", "ClickHouse/ODS 备份由仓引擎责任人按 ADR 演练，本包仅登记证据"));

@@ -1,7 +1,7 @@
 <template>
   <div ref="host" class="scene-host" role="group" :aria-label="sceneLabel">
     <div v-if="!webgl" class="scene-fallback" role="status">
-      <svg v-if="mode==='map' && mapRegions.length" viewBox="-6.5 -4.5 13 9" role="img" aria-label="当前行政区二维边界"><path v-for="area in mapRegions" :key="area.code" :d="area.path" :fill="area.code.startsWith('boundary-')?'none':sceneMapColor(mapValues.values.get(area.code),mapMaximum)" fill-rule="evenodd" stroke="#7da2b5" stroke-width=".015"><title>{{ area.name }}：{{ mapValues.values.has(area.code)?mapValues.values.get(area.code):'无匹配数据' }}</title></path></svg>
+      <svg v-if="mode==='map' && mapRegions.length" viewBox="-6.5 -4.5 13 9" role="img" aria-label="当前行政区二维边界"><path v-for="area in mapRegions" :key="area.code" :d="area.path" :fill="area.code.startsWith('boundary-')?'none':pointMode?'#15566a':sceneMapColor(mapValues.values.get(area.code),mapMaximum)" fill-rule="evenodd" stroke="#7da2b5" stroke-width=".015"><title>{{ area.name }}：{{ mapValues.values.has(area.code)?mapValues.values.get(area.code):'无匹配数据' }}</title></path><circle v-for="point in projectedPoints.points" :key="point.id" :cx="point.position![0]" :cy="-point.position![1]" r=".08" fill="#4ef1d4"><title>{{ point.name }}</title></circle></svg>
       <svg v-else viewBox="0 0 320 150" aria-hidden="true"><path d="M30 115 160 55 290 115 160 145Z" fill="#10394c" stroke="#39b9d0"/><path d="M85 100V45L160 15 235 45V100L160 132Z" fill="#16425b" stroke="#57c9df"/><path d="M85 45 160 78 235 45M160 78V132" fill="none" stroke="#57c9df"/><path d="M105 62V90M130 74V102M185 74V102M210 62V90" stroke="#7ddaf1" stroke-width="6"/></svg>
       <strong>{{ sceneLabel }} · 静态示意</strong>
       <span>{{ fallbackReason }}</span>
@@ -15,12 +15,19 @@
     </div>
     <p v-if="effectWarning && webgl" class="effect-warning" role="status">{{ effectWarning }}</p>
     <div v-if="mode==='map'" class="map-summary">
-      <small>{{ sceneStatus }} · 灰色无数据，青色为非负值，红色为负值</small>
+      <small>{{ sceneStatus }}{{ pointMode?'':' · 灰色无数据，青色为非负值，红色为负值' }}</small>
       <el-button v-if="mapError" size="small" :loading="mapLoading" @click="loadMapBoundary">重试地图边界</el-button>
       <span v-if="selectedMapEntry">已选：{{ selectedMapEntry.name }} · {{ selectedMapEntry.value }}</span>
+      <details v-if="pointMode && projectedPoints.points.length"><summary>学校点位（{{ projectedPoints.points.length }}）· 点击或键盘选择查看详情</summary><ul><li v-for="point in projectedPoints.points" :key="point.id"><el-button link size="small" :disabled="loading || interactionDisabled" @click="selectSchoolPoint(point.id)">{{ point.name }}</el-button></li></ul></details>
       <details v-if="mapEntries.length"><summary>地区指标（{{ mapEntries.length }} 个匹配地区）</summary><ul><li v-for="item in mapEntries.slice(0,200)" :key="item.code">{{ item.name }}：{{ item.value }} <el-button v-if="sceneMapDrill(mapContext,item.code,mapValues.values)" link size="small" :disabled="loading || interactionDisabled" @click="drillMapRegion(item.code)">查看下级</el-button><el-button v-if="linkable" link size="small" :disabled="loading || interactionDisabled" @click="selectMapRegion(item.code)">筛选此地区</el-button></li></ul><small v-if="mapEntries.length>200">仅列出前 200 个地区，地图颜色仍覆盖全部匹配地区。</small></details>
     </div>
     <details v-if="mode==='chart' && webgl && parsedData.records.length" class="map-summary"><summary>图表数据（{{ parsedData.records.length }} 项）</summary><ul><li v-for="(item,index) in parsedData.records" :key="index">{{ item.label }}：{{ item.value }}</li></ul></details>
+    <el-drawer v-model="pointDrawer" :title="selectedSchoolPoint?.name || '学校详情'" size="min(440px,90vw)" append-to-body>
+      <template v-if="selectedSchoolPoint"><el-alert title="仅展示当前组件授权查询已返回的数据，不额外取数。刷新或范围变化后详情会关闭。" type="info" :closable="false"/>
+        <el-descriptions :column="1" border class="point-details"><el-descriptions-item label="学校编码">{{ selectedSchoolPoint.id }}</el-descriptions-item><el-descriptions-item label="区县编码">{{ selectedSchoolPoint.region }}</el-descriptions-item><el-descriptions-item v-for="item in selectedSchoolPoint.details" :key="item.label" :label="item.label">{{ item.value }}</el-descriptions-item><el-descriptions-item label="经纬度">{{ selectedSchoolPoint.longitude }}, {{ selectedSchoolPoint.latitude }}</el-descriptions-item></el-descriptions>
+        <p>位置基准、业务期间和数据更新方式请核对数据集说明。此详情不会替代重新查询。</p>
+      </template>
+    </el-drawer>
   </div>
 </template>
 
@@ -38,23 +45,39 @@ import {sceneData,sceneBarGeometry} from '@/utils/biSceneData'
 import {prepareSceneMap,sceneMapValues,sceneMapColor,sceneMapDrill,type SceneMapRegion} from '@/utils/biSceneMap'
 import {fetchMapGeo} from '@/utils/biMapGeo'
 import type {MapContext} from '@/api/bi/chart'
+import {sceneSchoolPoints,projectSchoolPoints} from '@/utils/biSceneMapPoints'
 
 type SceneRow=Record<string,unknown>
-const props=withDefaults(defineProps<{holographic?:boolean;glowIntensity?:number;mode:'map'|'building'|'chart';region:string;rows?:SceneRow[];dimension?:string;metric?:string;mapContext?:MapContext;mapValueMode?:'name'|'code';dataBound?:boolean;loading?:boolean;linkable?:boolean;interactionDisabled?:boolean;cameraPreset?:'orbit'|'top'|'front';rotateEnabled?:boolean;zoomEnabled?:boolean}>(),{cameraPreset:'orbit',rotateEnabled:true,zoomEnabled:true})
-const emit=defineEmits<{(event:'drill',value:{field:string;value:string}):void;(event:'select',value:string):void}>()
+const props=withDefaults(defineProps<{holographic?:boolean;glowIntensity?:number;mode:'map'|'building'|'chart';region:string;rows?:SceneRow[];dimension?:string;metric?:string;mapContext?:MapContext;mapValueMode?:'name'|'code';pointMode?:boolean;dataBound?:boolean;loading?:boolean;linkable?:boolean;interactionDisabled?:boolean;cameraPreset?:'orbit'|'top'|'front';rotateEnabled?:boolean;zoomEnabled?:boolean}>(),{cameraPreset:'orbit',rotateEnabled:true,zoomEnabled:true})
+const emit=defineEmits<{(event:'drill',value:{field:string;value:string}):void;(event:'select',value:string):void;(event:'region',value:string):void;(event:'regions',value:{code:string;name:string}[]):void}>()
 const selectedMapCode=ref<string>()
 const host=ref<HTMLElement>(),webgl=ref(true),effectWarning=ref('')
 const fallbackReason=ref('当前设备无法创建 3D 场景，已切换静态预览。')
 const parsedData=computed(()=>sceneData(props.rows || [],props.dimension,props.metric,!!props.dataBound))
 const mapRegions=shallowRef<SceneMapRegion[]>([]),mapLoading=ref(false),mapError=ref('')
+const schoolPoints=computed(()=>sceneSchoolPoints(props.pointMode && !props.loading?props.rows || []:[]))
+const projectedPoints=computed(()=>projectSchoolPoints(schoolPoints.value.points,mapRegions.value))
+const selectedSchoolId=ref<string>(),pointDrawer=ref(false)
+const selectedSchoolPoint=computed(()=>projectedPoints.value.points.find(p=>p.id===selectedSchoolId.value))
+function selectSchoolPoint(id:string){if(props.loading || props.interactionDisabled || !projectedPoints.value.points.some(p=>p.id===id))return;selectedSchoolId.value=id;pointDrawer.value=true;rebuildMapSafely();if(props.linkable)emit('select',id)}
+watch(()=>[props.rows,props.loading,props.pointMode],()=>{pointDrawer.value=false;selectedSchoolId.value=undefined})
 const mapValues=computed(()=>sceneMapValues(mapRegions.value,props.rows || [],props.dimension,props.metric,props.mapValueMode==='code'))
 const mapMaximum=computed(()=>Math.max(1,...[...mapValues.value.values.values()].map(value=>Math.abs(value))))
 const mapEntries=computed(()=>mapRegions.value.filter(area=>mapValues.value.values.has(area.code)).map(area=>({code:area.code,name:area.name,value:mapValues.value.values.get(area.code)})))
+watch(mapEntries,entries=>emit('regions',entries.map(({code,name})=>({code,name}))),{immediate:true})
 const selectedMapEntry=computed(()=>mapEntries.value.find(area=>area.code===selectedMapCode.value))
 const fallbackRows=computed(()=>parsedData.value.records)
 const interactionHint=computed(()=>[props.rotateEnabled?'拖动旋转':'',props.zoomEnabled?'滚轮缩放':'',props.mode==='map' && props.mapContext?.canDrillDown && !props.interactionDisabled?'双击有数据地区查看下级':''].filter(Boolean).join(' · ') || '固定视角')
 const sceneStatus=computed(()=>{
   if(props.mode==='map'){
+    if(props.pointMode){
+      if(props.loading)return '正在查询授权学校点位'
+      if(schoolPoints.value.error)return schoolPoints.value.error
+      if(mapLoading.value)return '正在加载当前区县边界'
+      if(mapError.value)return mapError.value
+      const rejected=schoolPoints.value.invalid+projectedPoints.value.outside
+      return `当前 ${projectedPoints.value.points.length} 个学校点位${rejected?' · 已拒绝 '+rejected+' 条无效或越界记录':''}${schoolPoints.value.duplicates?' · '+schoolPoints.value.duplicates+' 个重复标识未展示':''} · 经纬度平面展示，非测绘投影`
+    }
     if(!props.mapContext)return '请绑定行政区地图图表，使用地区编码模式'
     if(mapLoading.value)return '正在加载当前行政区边界'
     if(mapError.value)return mapError.value
@@ -71,7 +94,7 @@ const sceneStatus=computed(()=>{
   if(data.state==='invalid')return '没有有效数值 · 请检查度量字段类型'
   return `显示 ${data.records.length} 项${data.omitted?' · 另有 '+data.omitted+' 项未展示（按查询顺序）':''}${data.invalid?' · 已跳过 '+data.invalid+' 条无效值':''}`
 })
-const sceneLabel=computed(()=>props.mode==='map'?'行政区指标地图':props.mode==='chart'?'数据指标 3D 对比':'学校食堂建筑与设备')
+const sceneLabel=computed(()=>props.mode==='map'?(props.pointMode?'学校点位三维地图':'行政区指标地图'):props.mode==='chart'?'数据指标 3D 对比':'学校食堂建筑与设备')
 let renderer:THREE.WebGLRenderer|undefined,scene:THREE.Scene,camera:THREE.PerspectiveCamera,controls:OrbitControls,observer:ResizeObserver,frame=0,root:THREE.Group
 
 const mat=(color:string,emissive=color,roughness=.42)=>new THREE.MeshStandardMaterial({color,emissive,emissiveIntensity:.24,roughness,metalness:.14})
@@ -112,7 +135,7 @@ function rebuildMapSafely(){if(renderer && webgl.value && props.mode==='map'){tr
 let mapVersion=0,mapRequest:AbortController|undefined
 async function loadMapBoundary(){
   const version=++mapVersion;mapRequest?.abort();mapRegions.value=[];selectedMapCode.value=undefined;mapError.value=''
-  const scope=props.mode==='map'?props.mapContext?.scope:undefined
+  const scope=props.mode==='map'?(props.pointMode?schoolPoints.value.scope:props.mapContext?.scope):undefined
   mapLoading.value=!!scope
   rebuildMapSafely()
   if(!scope)return
@@ -122,7 +145,7 @@ async function loadMapBoundary(){
   finally{if(version===mapVersion)mapLoading.value=false}
 }
 function drillMapRegion(code:string){if(props.loading || props.interactionDisabled)return;const target=sceneMapDrill(props.mapContext,code,mapValues.value.values);if(target)emit('drill',target)}
-function selectMapRegion(code:string){if(props.loading || props.interactionDisabled || !mapValues.value.values.has(code))return;selectedMapCode.value=code;needsRender=true;for(const object of root?.children || []){if(object instanceof THREE.Mesh && object.userData.code && object.material instanceof THREE.MeshStandardMaterial)object.material.emissiveIntensity=(object.userData.code===code ? 0.65 : 0.24)}if(props.linkable)emit('select',code)}
+function selectMapRegion(code:string){if(props.loading || props.interactionDisabled || !mapValues.value.values.has(code))return;selectedMapCode.value=code;needsRender=true;for(const object of root?.children || []){if(object instanceof THREE.Mesh && object.userData.code && object.material instanceof THREE.MeshStandardMaterial)object.material.emissiveIntensity=(object.userData.code===code ? 0.65 : 0.24)}emit('region',code);if(props.linkable)emit('select',code)}
 let pointerStart:{x:number;y:number}|undefined
 function mapHit(event:MouseEvent):string|undefined {
   if(!renderer || !camera || !root || props.mode!=='map' || props.loading || props.interactionDisabled)return
@@ -131,7 +154,13 @@ function mapHit(event:MouseEvent):string|undefined {
   return ray.intersectObjects(root.children,false).map(hit=>hit.object.userData.code as string|undefined).find(code=>!!code && mapValues.value.values.has(code))
 }
 function mapPointerDown(event:PointerEvent){pointerStart=event.button===0?{x:event.clientX,y:event.clientY}:undefined}
-function mapPointerUp(event:PointerEvent){const start=pointerStart;pointerStart=undefined;if(!start || Math.hypot(event.clientX-start.x,event.clientY-start.y)>5)return;const code=mapHit(event);if(code)selectMapRegion(code)}
+function schoolPointHit(event:MouseEvent):string|undefined{
+  if(!props.pointMode || !renderer || !camera || !root || props.loading || props.interactionDisabled)return
+  const rect=renderer.domElement.getBoundingClientRect();if(!rect.width || !rect.height)return
+  const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),camera)
+  return ray.intersectObjects(root.children,false).map(h=>h.object.userData.schoolPointId as string|undefined).find(Boolean)
+}
+function mapPointerUp(event:PointerEvent){const start=pointerStart;pointerStart=undefined;if(!start || Math.hypot(event.clientX-start.x,event.clientY-start.y)>5)return;const point=schoolPointHit(event);if(point){selectSchoolPoint(point);return}const code=mapHit(event);if(code)selectMapRegion(code)}
 function mapDoubleClick(event:MouseEvent){const code=mapHit(event);if(code)drillMapRegion(code)}
 function buildMap(){
   if(!mapRegions.value.length){
@@ -145,7 +174,7 @@ function buildMap(){
       shape.holes=polygon.slice(1).map(ring=>new THREE.Path(ring.map(([x,y])=>new THREE.Vector2(x,y))))
       return shape
     })
-    const color=sceneMapColor(mapValues.value.values.get(area.code),mapMaximum.value)
+    const color=props.pointMode?'#155c72':sceneMapColor(mapValues.value.values.get(area.code),mapMaximum.value)
     const mesh=area.code.startsWith('boundary-')?undefined:new THREE.Mesh(new THREE.ExtrudeGeometry(shapes,{depth:.22,bevelEnabled:false,steps:1,curveSegments:1}),mat(color,color))
     if(mesh){mesh.material.emissiveIntensity=(selectedMapCode.value===area.code ? 0.65 : 0.24);mesh.rotation.x=-Math.PI/2;mesh.userData={code:area.code,name:area.name};root.add(mesh)}
     const segments:number[]=[]
@@ -153,8 +182,14 @@ function buildMap(){
     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(segments,3))
     root.add(new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:'#75b0c4',transparent:true,opacity:.7})))
   }
-  const title=props.mapContext?.breadcrumbs.at(-1)?.name || props.mapContext?.rootName || '行政区地图'
-  const heading=label(title+' · 授权地区指标','#c1ebff',28);heading.position.set(0,1.4,-4.2);root.add(heading)
+  if(props.pointMode)for(const point of projectedPoints.value.points){
+    const [x,y]=point.position!,selected=point.id===selectedSchoolId.value,color=selected?'#ffd36b':'#41ebca'
+    const pin=new THREE.Mesh(new THREE.SphereGeometry(selected?.13:.09,12,8),new THREE.MeshBasicMaterial({color}));pin.position.set(x,.65,-y);pin.userData.schoolPointId=point.id;root.add(pin)
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.4,6),new THREE.MeshBasicMaterial({color}));stem.position.set(x,.44,-y);stem.userData.schoolPointId=point.id;root.add(stem)
+    const text=label(point.name.length>12?point.name.slice(0,5)+'…'+point.name.slice(-5):point.name,'#d7fff4',18);text.scale.set(1.7,.32,1);text.position.set(x+.45,.98,-y);root.add(text)
+  }
+  const title=props.pointMode?mapRegions.value[0]?.name:props.mapContext?.breadcrumbs.at(-1)?.name || props.mapContext?.rootName || '行政区地图'
+  const heading=label(title+(props.pointMode?' · 授权学校点位':' · 授权地区指标'),'#c1ebff',28);heading.position.set(0,1.4,-4.2);root.add(heading)
 }
 function buildChart(){
   const base=mat('#15324a','#10263b'),colors=['#3fd4ef','#38e0b1','#5084ff','#b276ff','#ffb64b']
@@ -179,8 +214,10 @@ function applyControls(){
   controls.enableRotate=props.rotateEnabled
   controls.enableZoom=props.zoomEnabled
   controls.target.set(0,.7,0)
+  camera.fov=props.mode==='map'?35:42;camera.updateProjectionMatrix()
   if(props.cameraPreset==='top')camera.position.set(0,17,.01)
   else if(props.cameraPreset==='front')camera.position.set(0,5,17)
+  else if(props.mode==='map')camera.position.set(0,10,7)
   else camera.position.set(10,8,11)
   camera.lookAt(controls.target)
   controls.update()
@@ -246,7 +283,7 @@ onMounted(()=>{
 onActivated(()=>{active=true;syncAnimation()})
 onDeactivated(()=>{active=false;stopFrame()})
 watch(()=>[props.holographic,props.glowIntensity,props.mode,props.region,props.rows,props.dimension,props.metric,props.dataBound,props.cameraPreset,props.rotateEnabled,props.zoomEnabled,props.loading,props.mapValueMode],(next,previous)=>{const lightingOnly=previous && next.slice(2).every((value,index)=>value===previous[index+2]);if(selectedMapCode.value && !mapValues.value.values.has(selectedMapCode.value))selectedMapCode.value=undefined;if(!webgl.value)return;try{if(!lightingOnly)applyControls();configureEffects();rebuild()}catch{degrade('场景更新失败，已切换静态预览。')}})
-watch(()=>[props.mode,props.mapContext?.scope],()=>{void loadMapBoundary()},{immediate:true})
+watch(()=>[props.mode,props.mapContext?.scope,props.pointMode,schoolPoints.value.scope],()=>{void loadMapBoundary()},{immediate:true})
 onBeforeUnmount(()=>{++mapVersion;mapRequest?.abort();unmounted=true;intersection?.disconnect();document.removeEventListener('visibilitychange',syncAnimation);release()})
 </script>
 

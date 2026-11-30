@@ -21,7 +21,10 @@ public final class DashboardPresentation {
     public record NumberFormat(String mode,String scale,Integer decimals,Boolean grouping,Boolean fixed,String prefix,String suffix,String nullText) { }
     public record Threshold(String op,String value,String color) { }
     public record MetricStyle(String key,NumberFormat format,List<Threshold> rules) { }
-    public record PanelStyle(Boolean showTitle, String titleAlign,NumberFormat numberFormat,List<MetricStyle> metrics,Integer fontSize,String textColor,Boolean transparent) {
+    public record Motion(String preset,Integer durationMs,Integer delayMs,Boolean enabled,Boolean numberRoll) {}
+    public static Motion motion(Motion value){if(value==null)return null;return new Motion(choice(value.preset(),"none",Set.of("none","fade","rise","pulse","scan")),bounded(value.durationMs(),900,200,5000),bounded(value.delayMs(),0,0,5000),Boolean.TRUE.equals(value.enabled()),Boolean.TRUE.equals(value.numberRoll()));}
+    public record PanelStyle(Boolean showTitle, String titleAlign,NumberFormat numberFormat,List<MetricStyle> metrics,Integer fontSize,String textColor,Boolean transparent,Motion motion) {
+        public PanelStyle(Boolean showTitle,String titleAlign,NumberFormat format,List<MetricStyle> metrics,Integer fontSize,String textColor,Boolean transparent){this(showTitle,titleAlign,format,metrics,fontSize,textColor,transparent,null);}
         public PanelStyle(Boolean showTitle,String titleAlign,NumberFormat format,List<MetricStyle> metrics){this(showTitle,titleAlign,format,metrics,null,null,null);}
         public PanelStyle(Boolean showTitle,String titleAlign,NumberFormat format){this(showTitle,titleAlign,format,List.of());}
         public PanelStyle(Boolean showTitle,String titleAlign){this(showTitle,titleAlign,null);}
@@ -75,7 +78,7 @@ public final class DashboardPresentation {
     }
     public static PanelStyle normalize(PanelStyle value) {
         return value==null?new PanelStyle(true,"left"):new PanelStyle(value.showTitle()==null?true:value.showTitle(),
-                choice(value.titleAlign(),"left",Set.of("left","center","right")),normalize(value.numberFormat()),normalizeMetrics(value.metrics()),value.fontSize()==null?null:bounded(value.fontSize(),14,10,96),value.textColor()==null?null:color(value.textColor(),"#DDF5FF"),value.transparent());
+                choice(value.titleAlign(),"left",Set.of("left","center","right")),normalize(value.numberFormat()),normalizeMetrics(value.metrics()),value.fontSize()==null?null:bounded(value.fontSize(),14,10,96),value.textColor()==null?null:color(value.textColor(),"#DDF5FF"),value.transparent(),motion(value.motion()));
     }
     public record Scene(Integer width,Integer height,String fit,Integer refreshSeconds) {
         public Scene(Integer width,Integer height,String fit){this(width,height,fit,0);}

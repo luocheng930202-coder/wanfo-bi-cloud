@@ -26,9 +26,10 @@ class MetricStandardLifecycleTest {
     MetricPublishRequestMapper publishRequests = mock(MetricPublishRequestMapper.class);
     GlossaryTermMapper glossary = mock(GlossaryTermMapper.class);
     CatalogAuditService audit = mock(CatalogAuditService.class);
+    MetricAcceptanceGate acceptance=mock(MetricAcceptanceGate.class);
     JsonMapper json = JsonMapper.builder().build();
     MetricDefinitionService service = new MetricDefinitionService(mapper, datasets, queries, resources, caps,
-            () -> new BiActor("test", 1L, "alice", null, Set.of()), json, publishRequests, glossary, audit);
+            () -> new BiActor("test", 1L, "alice", null, Set.of()), json, publishRequests, glossary, audit, acceptance);
 
     Map<Long, BiMetricDO> store = new LinkedHashMap<>();
     Map<String, BiMetricDO> byCode = new LinkedHashMap<>();
@@ -223,5 +224,13 @@ class MetricStandardLifecycleTest {
         assertEquals("订单日", ctx.get("grain"));
         assertEquals("元", ctx.get("unit"));
         assertEquals("alice", ctx.get("owner"));
+    }
+    @Test void acceptanceFailureBlocksSubmissionAndDirectPublicationBeforePersistence(){
+        long id=((Number)service.create(new MetricDefinitionService.SaveRequest(null,atomic("qa_blocked","amount","SUM",List.of("city")))).get("id")).longValue();
+        doThrow(new BiAccessException(409,"missing baseline")).when(acceptance).requirePublish(any());
+        assertThrows(BiAccessException.class,()->service.submitPublish(id,0,"submit"));
+        assertThrows(BiAccessException.class,()->service.publish(id,0));
+        verify(publishRequests,never()).insert(anyMap());verify(mapper,never()).publish(anyLong(),anyInt(),anyString());
+        assertEquals("draft",store.get(id).getPublishStatus());assertEquals(0,store.get(id).getVersion());
     }
 }

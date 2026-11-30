@@ -25,7 +25,19 @@ public final class DashboardContent {
             Boolean rotateEnabled,Boolean zoomEnabled,Boolean enabled,String fallbackReason) {
         public Scene3D(String mode){this(null,mode,null,null,null,null,null,null);}
     }
-    public record Content(String text,String image,Decoration decoration,ContainerStyle container,Scene3D scene3d) {
+    public record Media(String assetId,String fit,Boolean autoplay,Boolean loop) {}
+    public record Model(String assetId,String nodeField,String valueField,Double alertAbove,String normalColor,String alertColor,Boolean autoRotate,Boolean playAnimation) {}
+    public record Navigation(java.util.Map<String,Long> regions,Long home) {}
+    public static Navigation navigation(Navigation value){
+        if(value==null)return null;
+        var targets=value.regions()==null?java.util.Map.<String,Long>of():value.regions();
+        if(targets.size()>200 || value.home()!=null && value.home()<=0)throw new IllegalArgumentException("看板跳转配置无效");
+        for(var entry:targets.entrySet())if(entry.getKey()==null || !entry.getKey().matches("[0-9]{6}") || entry.getValue()==null || entry.getValue()<=0)throw new IllegalArgumentException("跳转须使用六位行政区编码与有效看板编号");
+        return new Navigation(java.util.Map.copyOf(targets),value.home());
+    }
+    public record Content(String text,String image,Decoration decoration,ContainerStyle container,Scene3D scene3d,Media media,Model model,Navigation navigation) {
+        public Content(String text,String image,Decoration decoration,ContainerStyle container,Scene3D scene3d,Media media,Model model){this(text,image,decoration,container,scene3d,media,model,null);}
+        public Content(String text,String image,Decoration decoration,ContainerStyle container,Scene3D scene3d){this(text,image,decoration,container,scene3d,null,null);}
         public Content(String text,String image){this(text,image,null,null,null);}
         public Content(String text,String image,Decoration decoration){this(text,image,decoration,null,null);}
         public Content(String text,String image,Decoration decoration,ContainerStyle container){this(text,image,decoration,container,null);}
@@ -41,13 +53,21 @@ public final class DashboardContent {
         return new Decoration(color,stroke,pattern,radius,direction);
     }
     public static Content normalize(String type,Content c) {
+        if(c!=null && c.navigation()!=null){
+            if(!"scene3d".equals(type) || c.scene3d()==null || !"map".equals(c.scene3d().mode()))throw new IllegalArgumentException("地区跳转仅支持三维地图组件");
+            var safe=normalize(type,new Content(c.text(),c.image(),c.decoration(),c.container(),c.scene3d(),c.media(),c.model()));
+            return new Content(safe.text(),safe.image(),safe.decoration(),safe.container(),safe.scene3d(),safe.media(),safe.model(),navigation(c.navigation()));
+        }
+        if("video".equals(type)){if(c!=null&&(c.text()!=null||c.image()!=null||c.model()!=null||c.scene3d()!=null||c.container()!=null||c.decoration()!=null))throw new IllegalArgumentException("视频不能混用其他内容");if(c==null||c.media()==null)return new Content(null,null,null,null,null,new Media(null,"contain",false,true),null);var m=c.media();if(m.assetId()!=null)java.util.UUID.fromString(m.assetId());if(m.fit()!=null&&!java.util.Set.of("contain","cover").contains(m.fit()))throw new IllegalArgumentException("视频适配方式无效");return new Content(null,null,null,null,null,new Media(m.assetId(),m.fit()==null?"contain":m.fit(),Boolean.TRUE.equals(m.autoplay()),m.loop()==null||m.loop()),null);}
+        if(c!=null&&c.media()!=null)throw new IllegalArgumentException("当前组件不支持视频内容");
+        if(c!=null&&c.model()!=null&&!("scene3d".equals(type)&&c.scene3d()!=null&&"model".equals(c.scene3d().mode())))throw new IllegalArgumentException("模型配置仅用于GLB场景");
         if(type.equals("container")){if(c!=null && (c.text()!=null || c.image()!=null || c.decoration()!=null || c.scene3d()!=null))throw new IllegalArgumentException("容器不能混用其他内容");return new Content(null,null,null,container(c==null?null:c.container()),null);}
         if(c!=null && c.container()!=null)throw new IllegalArgumentException("当前组件不支持容器样式");
         if(type.equals("border") || type.equals("line")){if(c!=null && (c.text()!=null || c.image()!=null || c.scene3d()!=null))throw new IllegalArgumentException("装饰组件不能携带文本、图片或 3D 场景");return new Content(null,null,decoration(c==null?null:c.decoration()));}
         if(c!=null && c.decoration()!=null)throw new IllegalArgumentException("当前组件不支持装饰内容");
         if(type.equals("scene3d")){
             if(c!=null && (c.text()!=null || c.image()!=null || c.container()!=null || c.decoration()!=null))throw new IllegalArgumentException("3D 场景不能混用静态内容");
-            return new Content(null,null,null,null,scene3d(c==null?null:c.scene3d()));
+            var scene=scene3d(c==null?null:c.scene3d());Model model=null;if("model".equals(scene.mode())){var m=c==null?null:c.model();if(m!=null){if(m.assetId()!=null)java.util.UUID.fromString(m.assetId());String node=m.nodeField()==null?"":m.nodeField(),value=m.valueField()==null?"":m.valueField(),normal=m.normalColor()==null?"#38BDF8":m.normalColor(),alert=m.alertColor()==null?"#F87171":m.alertColor();if(node.length()>100||value.length()>100||!normal.matches("#[0-9a-fA-F]{6}")||!alert.matches("#[0-9a-fA-F]{6}")||m.alertAbove()!=null&&(!Double.isFinite(m.alertAbove())||Math.abs(m.alertAbove())>1e12))throw new IllegalArgumentException("模型点位字段或颜色阈值无效");model=new Model(m.assetId(),node,value,m.alertAbove(),normal,alert,Boolean.TRUE.equals(m.autoRotate()),Boolean.TRUE.equals(m.playAnimation()));}else model=new Model(null,"","",null,"#38BDF8","#F87171",false,false);}return new Content(null,null,null,null,scene,null,model);
         }
         if(c!=null && c.scene3d()!=null)throw new IllegalArgumentException("当前组件不支持 3D 场景内容");
         if(type.equals("chart") || type.equals("kpi")){if(c!=null)throw new IllegalArgumentException("数据组件不能携带静态内容");return null;}
@@ -100,7 +120,7 @@ public final class DashboardContent {
         int version=value.schemaVersion()==null?1:value.schemaVersion();
         if(version!=1)return fallback("场景配置版本暂不支持，请在新版编辑器中重新配置");
         String mode=value.mode();
-        if(mode==null || !java.util.Set.of("map","building","chart").contains(mode))return fallback("场景类型无效，已安全降级");
+        if(mode==null || !java.util.Set.of("map","building","chart","model").contains(mode))return fallback("场景类型无效，已安全降级");
         String camera=value.cameraPreset()==null?"orbit":value.cameraPreset();
         if(!java.util.Set.of("orbit","top","front").contains(camera))return fallback("场景视角配置无效，已安全降级");
         String fallbackMode=value.fallbackMode()==null?"poster":value.fallbackMode();

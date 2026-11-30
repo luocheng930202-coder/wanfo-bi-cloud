@@ -51,8 +51,8 @@
         
         <!-- Mysql Connector -->
         <dependency>
-            <groupId>com.mysql</groupId>
-            <artifactId>mysql-connector-j</artifactId>
+            <groupId>${wanfo.jdbc.group}</groupId>
+            <artifactId>${wanfo.jdbc.artifact}</artifactId>
         </dependency>
         
         <!-- RuoYi Common DataSource -->

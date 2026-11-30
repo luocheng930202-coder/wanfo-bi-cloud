@@ -1,3 +1,15 @@
 title = "Wanfo BI Cloud secret scanning"
 [extend]
 useDefault = true
+
+[[allowlists]]
+description = "Fixed OCR input for credential redaction tests"
+condition = "AND"
+paths = ['''^Wanfo-Cloud/ruoyi-modules/ruoyi-bi/src/test/java/com/wanfo/bi/ai/(AiLocalKnowledgeTest|AiPdfPreviewTest)\.java$''']
+regexes = ['''^sk-123456789012345678901234567890$''']
+
+[[allowlists]]
+description = "Browser storage key for dialogue recovery"
+condition = "AND"
+paths = ['''^Wanfo-Cloud-Vue/src/views/bi/ai/UnifiedDialogue\.vue$''']
+regexes = ['''^wanfo\.ai\.dialogue\.pending\.v1$''']

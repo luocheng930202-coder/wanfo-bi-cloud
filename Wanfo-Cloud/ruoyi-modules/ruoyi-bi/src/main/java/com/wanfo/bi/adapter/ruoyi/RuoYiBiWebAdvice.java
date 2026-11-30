@@ -49,7 +49,7 @@ public class RuoYiBiWebAdvice implements ResponseBodyAdvice<Object>
     public boolean supports(MethodParameter parameter, Class<? extends HttpMessageConverter<?>> converter)
     {
         Class<?> body = parameter.getParameterType();
-        if (byte[].class.equals(body) || org.springframework.http.ResponseEntity.class.equals(body)) return false;
+        if (void.class.equals(body) || byte[].class.equals(body) || org.springframework.http.ResponseEntity.class.equals(body)) return false;
         return "com.wanfo.bi.controller".equals(parameter.getContainingClass().getPackageName());
     }
 

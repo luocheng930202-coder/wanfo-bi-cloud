@@ -16,7 +16,7 @@
                   v-for="dict in sys_job_group"
                   :key="dict.value"
                   :label="dict.label"
-                  :value="dict.value"
+                  :value="dict.value ?? ''"
                />
             </el-select>
          </el-form-item>
@@ -26,7 +26,7 @@
                   v-for="dict in sys_job_status"
                   :key="dict.value"
                   :label="dict.label"
-                  :value="dict.value"
+                  :value="dict.value ?? ''"
                />
             </el-select>
          </el-form-item>
@@ -52,7 +52,7 @@
                plain
                icon="Edit"
                :disabled="single"
-               @click="handleUpdate"
+               @click="handleUpdate()"
                v-hasPermi="['monitor:job:edit']"
             >修改</el-button>
          </el-col>
@@ -62,7 +62,7 @@
                plain
                icon="Delete"
                :disabled="multiple"
-               @click="handleDelete"
+               @click="handleDelete()"
                v-hasPermi="['monitor:job:remove']"
             >删除</el-button>
          </el-col>
@@ -80,7 +80,7 @@
                type="info"
                plain
                icon="Operation"
-               @click="handleJobLog"
+               @click="handleJobLog()"
                v-hasPermi="['monitor:job:query']"
             >日志</el-button>
          </el-col>
@@ -154,7 +154,7 @@
                            v-for="dict in sys_job_group"
                            :key="dict.value"
                            :label="dict.label"
-                           :value="dict.value"
+                           :value="dict.value ?? ''"
                         ></el-option>
                      </el-select>
                   </el-form-item>
@@ -197,7 +197,7 @@
                         <el-radio
                            v-for="dict in sys_job_status"
                            :key="dict.value"
-                           :value="dict.value"
+                           :value="dict.value ?? ''"
                         >{{ dict.label }}</el-radio>
                      </el-radio-group>
                   </el-form-item>
@@ -245,7 +245,7 @@ import { listJob, getJob, delJob, addJob, updateJob, runJob, changeJobStatus } f
 import type { JobQueryParams, SysJob } from '@/types/api/monitor/job'
 
 const router = useRouter()
-const { proxy } = getCurrentInstance()
+const proxy = getCurrentInstance()!.proxy!
 const { sys_job_group, sys_job_status } = useDict("sys_job_group", "sys_job_status")
 
 const jobList = ref<SysJob[]>([])
@@ -342,17 +342,23 @@ function handleStatusChange(row: SysJob) {
 }
 
 /* 立即执行一次 */
-function handleRun(row: SysJob) {
-  proxy.$modal.confirm('确认要立即执行一次"' + row.jobName + '"任务吗?').then(function () {
-    return runJob(row.jobId!, row.jobGroup!)
+function handleRun(row?: SysJob) {
+  row = row ?? jobList.value.find(item => item.jobId === ids.value[0])
+  if (!row?.jobId || !row.jobGroup) return
+  const selectedJob = row
+  proxy.$modal.confirm('确认要立即执行一次"' + selectedJob.jobName + '"任务吗?').then(function () {
+    return runJob(selectedJob.jobId!, selectedJob.jobGroup!)
   }).then(() => {
     proxy.$modal.msgSuccess("执行成功")
   }).catch(() => {})
 }
 
 /** 任务详细信息 */
-function handleView(row: SysJob) {
+function handleView(row?: SysJob) {
+  row = row ?? jobList.value.find(item => item.jobId === ids.value[0])
+  if (!row) return
   getJob(row.jobId!).then(response => {
+    if (!response.data) throw new Error('未返回详情数据')
     form.value = response.data!
     openView.value = true
   })
@@ -370,8 +376,8 @@ function crontabFill(value: string) {
 }
 
 /** 任务日志列表查询 */
-function handleJobLog(row: SysJob) {
-  const jobId = row.jobId || 0
+function handleJobLog(row?: SysJob) {
+  const jobId = row?.jobId || 0
   router.push('/monitor/job-log/index/' + jobId)
 }
 
@@ -387,6 +393,7 @@ function handleUpdate(row?: SysJob) {
   reset()
   const jobId = row?.jobId || ids.value[0]
   getJob(jobId).then(response => {
+    if (!response.data) throw new Error('未返回详情数据')
     form.value = response.data!
     open.value = true
     title.value = "修改任务"
@@ -395,7 +402,7 @@ function handleUpdate(row?: SysJob) {
 
 /** 提交按钮 */
 function submitForm() {
-  proxy.$refs["jobRef"].validate((valid: boolean) => {
+  ;(proxy.$refs["jobRef"] as import('element-plus').FormInstance).validate((valid: boolean) => {
     if (valid) {
       if (form.value.jobId != undefined) {
         updateJob(form.value).then(() => {

@@ -7,6 +7,7 @@ import com.wanfo.bi.mapper.BiImageStagingMapper;
 import com.wanfo.bi.security.*;
 @Service
 public class AssetStagingService {
+ @org.springframework.beans.factory.annotation.Value("${bi.background.enabled:true}") private boolean backgroundEnabled=true;
  public record Upload(String name,String image) { }
  public record Release(List<Long> ids) { }
  private static final int MAX_ACTIVE = 30;
@@ -18,7 +19,7 @@ public class AssetStagingService {
  public AssetStagingService(BiImageStagingMapper mapper,AssetStorage storage,BiResourceAuthorizer resources,CapabilityProvider caps,CurrentActorProvider actors){
   this.mapper=mapper;this.storage=storage;this.resources=resources;this.caps=caps;this.actors=actors;
  }
- @PostConstruct void initPurge(){purgeExpired();}
+ @PostConstruct void initPurge(){if(!backgroundEnabled)return;purgeExpired();}
  public void purgeExpired(){mapper.purge();}
  private void requireUpload(){
   if(caps.has("bi:asset:add") || caps.has("bi:dashboard:edit") || caps.has("bi:dashboard:add"))return;
